@@ -2,6 +2,9 @@ package com.pixelgesture;
 
 import android.content.SharedPreferences;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /** Shared preference keys and human-readable action choices. */
 public final class AppConfig {
     private AppConfig() {}
@@ -96,12 +99,27 @@ public final class AppConfig {
             SHAKE, VOLUME_CHORD, VOLUME_UP_DOUBLE, VOLUME_DOWN_DOUBLE, VOLUME_UP_LONG, VOLUME_DOWN_LONG
     };
 
+    private static final Map<String, String> enabledKeys = new HashMap<>();
+    private static final Map<String, String> packageKeys = new HashMap<>();
+    private static final Map<String, String> gestureByPref = new HashMap<>();
+    static {
+        for (String gesture : ALL_GESTURES) {
+            String enabled = gesture + "_enabled";
+            enabledKeys.put(gesture, enabled);
+            packageKeys.put(gesture, gesture + "_app_package");
+            gestureByPref.put(gesture, gesture);
+            gestureByPref.put(enabled, gesture);
+        }
+    }
+
     public static String enabledKey(String gestureKey) {
-        return gestureKey + "_enabled";
+        String key = enabledKeys.get(gestureKey);
+        return key != null ? key : gestureKey + "_enabled";
     }
 
     public static String appPackageKey(String gestureKey) {
-        return gestureKey + "_app_package";
+        String key = packageKeys.get(gestureKey);
+        return key != null ? key : gestureKey + "_app_package";
     }
 
     public static String defaultAction(String gestureKey) {
@@ -158,28 +176,41 @@ public final class AppConfig {
     }
 
     public static String gestureForPreferenceKey(String preferenceKey) {
-        if (preferenceKey == null) return null;
-        for (String gesture : ALL_GESTURES) {
-            if (gesture.equals(preferenceKey) || enabledKey(gesture).equals(preferenceKey)) return gesture;
-        }
-        return null;
+        return gestureByPref.get(preferenceKey);
     }
 
     public static void ensureDefaults(SharedPreferences prefs) {
-        SharedPreferences.Editor editor = prefs.edit();
+        SharedPreferences.Editor editor = null;
         for (String gesture : ALL_GESTURES) {
-            if (!prefs.contains(enabledKey(gesture))) {
-                editor.putBoolean(enabledKey(gesture), defaultEnabled(gesture));
+            String enabled = enabledKey(gesture);
+            if (!prefs.contains(enabled)) {
+                if (editor == null) editor = prefs.edit();
+                editor.putBoolean(enabled, defaultEnabled(gesture));
             }
             if (!prefs.contains(gesture)) {
+                if (editor == null) editor = prefs.edit();
                 editor.putString(gesture, defaultAction(gesture));
             }
         }
-        if (!prefs.contains(EDGE_WIDTH)) editor.putInt(EDGE_WIDTH, 18);
-        if (!prefs.contains(HAPTIC)) editor.putBoolean(HAPTIC, true);
-        if (!prefs.contains(MASTER_ENABLED)) editor.putBoolean(MASTER_ENABLED, true);
-        if (!prefs.contains(LANGUAGE)) editor.putString(LANGUAGE, LANGUAGE_ENGLISH);
+        int width = prefs.getInt(EDGE_WIDTH, 18);
+        if (!prefs.contains(EDGE_WIDTH) || width < 12 || width > 40) {
+            if (editor == null) editor = prefs.edit();
+            editor.putInt(EDGE_WIDTH, Math.max(12, Math.min(40, width)));
+        }
+        if (!prefs.contains(HAPTIC)) {
+            if (editor == null) editor = prefs.edit();
+            editor.putBoolean(HAPTIC, true);
+        }
+        if (!prefs.contains(MASTER_ENABLED)) {
+            if (editor == null) editor = prefs.edit();
+            editor.putBoolean(MASTER_ENABLED, true);
+        }
+        if (!prefs.contains(LANGUAGE)) {
+            if (editor == null) editor = prefs.edit();
+            editor.putString(LANGUAGE, LANGUAGE_ENGLISH);
+        }
         if (prefs.getInt(CONFIG_VERSION, 0) < CURRENT_CONFIG_VERSION) {
+            if (editor == null) editor = prefs.edit();
             // Version 0.1.0 enabled every edge by default and could steal Pixel's
             // system navigation. Migrate once to a safe, back-gesture-only setup.
             editor.putBoolean(enabledKey(LEFT_IN), true);
@@ -198,7 +229,7 @@ public final class AppConfig {
             editor.putInt(EDGE_WIDTH, 18);
             editor.putInt(CONFIG_VERSION, CURRENT_CONFIG_VERSION);
         }
-        editor.apply();
+        if (editor != null) editor.apply();
     }
 
     public static void resetToSafeDefaults(SharedPreferences prefs) {

@@ -2,11 +2,11 @@
 
 ## English
 
-Pixel Gesture 0.6.0 is a local-only Android application.
+Pixel Gesture runs its gesture engine locally.
 
-- It does not request the Internet permission.
+- The update controls can contact GitHub to check or download updates. Automatic checks are off by default, run when the app opens, and never upload preferences, installed-app lists, gesture events, or sensor data. GitHub receives ordinary connection metadata such as IP address. The operating system confirms installation.
 - It does not contain analytics, advertising, telemetry, accounts, or cloud synchronization.
-- It does not collect, store, sell, or transmit personal data.
+- The gesture engine does not send gesture activity or settings off-device.
 - Gesture bindings and selected app package names are stored only in Android local preferences.
 - Its accessibility service creates narrow gesture overlays, optionally receives volume-key events, and requests configured system actions.
 - The accessibility service declares `canRetrieveWindowContent=false`; it does not inspect app text, controls, notifications, passwords, or screen content.
@@ -17,11 +17,11 @@ Uninstalling the app removes its local preferences. Android system logs and back
 
 ## 简体中文
 
-Pixel Gesture 0.6.0 是纯本地 Android 应用。
+Pixel Gesture 的手势引擎始终在本地运行。
 
-- 不申请网络权限。
+- 更新功能在手动检查、启用打开应用时检查或发起下载后才连接 GitHub。默认不自动检查；不会上传设置、应用列表、手势或传感器数据。GitHub 会收到 IP 地址等常规连接信息。安装由 Android 系统确认。
 - 不包含统计、广告、遥测、账号或云同步功能。
-- 不收集、保存、出售或传输个人数据。
+- 手势活动及设置不会发送到设备之外。
 - 手势绑定和所选应用包名仅保存在 Android 本地偏好设置中。
 - 无障碍服务只建立窄手势热区、按用户选择接收音量键事件，并执行已配置的系统动作。
 - 无障碍配置明确声明 `canRetrieveWindowContent=false`，不会检查应用文字、控件、通知、密码或屏幕内容。

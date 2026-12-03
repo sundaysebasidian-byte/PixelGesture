@@ -14,7 +14,7 @@ Pixel Gesture is a local-only gesture layer for Google Pixel phones. It uses a n
 - Complete English and Simplified Chinese interface; English is the default
 - Master pause switch, safe reset, adjustable 12–40 dp edge width, and optional haptics
 - Lazy-loaded advanced settings and asynchronously cached app discovery
-- No Internet permission, analytics, ads, account, or screen-content retrieval
+- Local gesture processing; optional GitHub update checks, no analytics, ads, account, or screen-content retrieval
 - Safe defaults enable only left/right inward swipes for Back
 
 ## Requirements
@@ -29,9 +29,9 @@ The project currently compiles and targets API 33 for stable backward compatibil
 
 1. Download the APK from the repository's **Releases** page.
 2. Verify its SHA-256 checksum against the release notes.
-3. Install or update the APK. Updates must use the same signing certificate.
-4. Open Pixel Gesture and select **Open accessibility settings**.
-5. Enable Pixel Gesture under installed accessibility services.
+3. Version 0.7.0 is Pixel Gesture Next, with a new Android app ID and publisher certificate. Install it alongside 0.6.x; it cannot overwrite that edition or read its settings. Keep the old app while you copy your gestures manually. In Android Accessibility settings, turn off the old **Pixel Gesture** service before turning on **Pixel Gesture Next**. Keep the old app installed to retain all its settings. Later Next updates retain settings when signed with the same Next key.
+4. Open Pixel Gesture Next and select **Open accessibility settings**.
+5. Enable Pixel Gesture Next under installed accessibility services.
 
 On Android 13 and later, a sideloaded app may show **Restricted settings**. Open the app details page, allow restricted settings from the top-right menu, then enable the service.
 
@@ -47,11 +47,11 @@ Debug APKs are written under `app/build/outputs/apk/debug/`. Release APKs built 
 
 ## Privacy and accessibility
 
-Pixel Gesture uses an accessibility service only to create narrow gesture zones, receive opted-in hardware-key events, and execute configured global actions. Its accessibility configuration sets `canRetrieveWindowContent=false`. The app has no Internet permission and does not collect or transmit user data. See [Privacy](docs/PRIVACY.md) for the complete statement.
+Pixel Gesture uses an accessibility service only to create narrow gesture zones, receive opted-in hardware-key events, and execute configured global actions. Its accessibility configuration sets `canRetrieveWindowContent=false`. Gesture processing does not use the network. Only the separate update screen contacts GitHub when you ask it to check or enable automatic checks, or choose to download. The app does not send gesture or installed-app data. See [Privacy](docs/PRIVACY.md) for the complete statement.
 
 ## Project documents
 
-- [Changelog](CHANGELOG.md)
+- [Release history](https://sundaysebasidian-byte.github.io/PixelGesture/) · [Changelog source](CHANGELOG.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Testing](docs/TESTING.md)
 - [Release process](docs/RELEASING.md)

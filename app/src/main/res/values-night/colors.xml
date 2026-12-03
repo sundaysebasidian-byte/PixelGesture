@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark: neutral charcoal with a soft lavender accent. -->
+    <color name="pg_background">#121214</color>
+    <color name="pg_surface">#1A1A1E</color>
+    <color name="pg_surface_variant">#25252B</color>
+    <color name="pg_primary">#CBBCF6</color>
+    <color name="pg_on_primary">#2A1F4D</color>
+    <color name="pg_on_surface">#ECEAF0</color>
+    <color name="pg_on_surface_variant">#B6B3BF</color>
+    <color name="pg_outline">#8E8B98</color>
+    <color name="pg_hairline">#303037</color>
+    <color name="pg_ripple">#33CBBCF6</color>
+    <color name="pg_success">#9FD8AE</color>
+    <color name="pg_warning">#E6C47F</color>
+    <color name="pg_off">#F2B8B5</color>
+</resources>

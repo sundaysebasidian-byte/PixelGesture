@@ -9,49 +9,63 @@ import android.os.LocaleList;
 
 import java.util.Locale;
 
-/** Applies the user-selected app language independently of the device language. */
+/** Android 13's per-app choice wins; older releases use the same stored preference. */
 public final class LanguageManager {
-    private LanguageManager() { }
+    private LanguageManager() {}
+    private static final String MIGRATED = "platform_locale_initialized";
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(AppConfig.PREFS, Context.MODE_PRIVATE);
+    }
+
+    static String current(Context base) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            LocaleManager manager = base.getSystemService(LocaleManager.class);
+            if (manager != null) {
+                LocaleList selected = manager.getApplicationLocales();
+                if (!selected.isEmpty()) return supported(selected.get(0));
+                // After migration an empty platform selection explicitly means system default.
+                if (prefs(base).getBoolean(MIGRATED, false))
+                    return supported(manager.getSystemLocales().get(0));
+            }
+        }
+        return prefs(base).getString(AppConfig.LANGUAGE, AppConfig.LANGUAGE_ENGLISH);
+    }
+
+    private static String supported(Locale locale) {
+        return locale != null && "zh".equals(locale.getLanguage())
+                ? AppConfig.LANGUAGE_CHINESE : AppConfig.LANGUAGE_ENGLISH;
+    }
 
     public static Context wrap(Context base) {
-        SharedPreferences prefs = base.getSharedPreferences(AppConfig.PREFS, Context.MODE_PRIVATE);
-        String language = prefs.getString(AppConfig.LANGUAGE, AppConfig.LANGUAGE_ENGLISH);
-        Locale locale = localeFor(language);
-        Locale.setDefault(locale);
+        Locale locale = localeFor(current(base));
         Configuration configuration = new Configuration(base.getResources().getConfiguration());
+        if (locale.equals(configuration.getLocales().get(0))) return base;
         configuration.setLocale(locale);
-        configuration.setLayoutDirection(locale);
         return base.createConfigurationContext(configuration);
     }
 
-    public static String getString(Context base, int resourceId) {
-        return wrap(base).getString(resourceId);
-    }
+    public static String getString(Context base, int resourceId) { return wrap(base).getString(resourceId); }
 
     public static void setLanguage(Context base, String language) {
-        base.getSharedPreferences(AppConfig.PREFS, Context.MODE_PRIVATE)
-                .edit().putString(AppConfig.LANGUAGE, language).commit();
-        syncPlatformLocale(base, language);
-    }
-
-    public static void syncPlatformLocale(Context base) {
-        String language = base.getSharedPreferences(AppConfig.PREFS, Context.MODE_PRIVATE)
-                .getString(AppConfig.LANGUAGE, AppConfig.LANGUAGE_ENGLISH);
-        syncPlatformLocale(base, language);
-    }
-
-    private static void syncPlatformLocale(Context base, String language) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
-        LocaleManager manager = base.getSystemService(LocaleManager.class);
-        if (manager == null) return;
-        String tag = localeFor(language).toLanguageTag();
-        if (!tag.equals(manager.getApplicationLocales().toLanguageTags())) {
-            manager.setApplicationLocales(LocaleList.forLanguageTags(tag));
+        prefs(base).edit().putString(AppConfig.LANGUAGE, language).apply();
+        if (Build.VERSION.SDK_INT >= 33) {
+            LocaleManager manager = base.getSystemService(LocaleManager.class);
+            if (manager != null) manager.setApplicationLocales(LocaleList.forLanguageTags(localeFor(language).toLanguageTag()));
         }
     }
 
+    public static void syncPlatformLocale(Context base) {
+        if (Build.VERSION.SDK_INT < 33 || prefs(base).getBoolean(MIGRATED, false)) return;
+        LocaleManager manager = base.getSystemService(LocaleManager.class);
+        if (manager == null) return;
+        String stored = prefs(base).getString(AppConfig.LANGUAGE, AppConfig.LANGUAGE_ENGLISH);
+        prefs(base).edit().putBoolean(MIGRATED, true).apply();
+        if (manager.getApplicationLocales().isEmpty())
+            manager.setApplicationLocales(LocaleList.forLanguageTags(localeFor(stored).toLanguageTag()));
+    }
+
     private static Locale localeFor(String language) {
-        return AppConfig.LANGUAGE_CHINESE.equals(language)
-                ? Locale.forLanguageTag("zh-CN") : Locale.ENGLISH;
+        return AppConfig.LANGUAGE_CHINESE.equals(language) ? Locale.SIMPLIFIED_CHINESE : Locale.ENGLISH;
     }
 }

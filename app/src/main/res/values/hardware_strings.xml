@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_selected_app_unavailable">The selected app is no longer available. Choose another app.</string>
+    <string name="pg_shortcut_unavailable">This action is unavailable right now.</string>
+</resources>

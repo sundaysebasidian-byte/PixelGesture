@@ -20,7 +20,7 @@ Never include real signing keys, account credentials, or personal data. Acknowle
 
 ## Security baseline
 
-- No Internet permission
+- The local gesture engine does not use the network; optional updates use GitHub and Android confirms installation
 - `canRetrieveWindowContent=false`
 - Local-only preferences
 - No embedded release signing key

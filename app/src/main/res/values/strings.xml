@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Pixel Gesture</string>
+    <string name="app_name">Pixel Gesture Next</string>
     <string name="accessibility_description">Recognizes configured edge and hardware gestures to run system actions. It does not read screen content or use the network.</string>
     <string name="subtitle">Turn Pixel edges and hardware keys into your action layer</string>
     <string name="service_status_title">Service status</string>
@@ -8,8 +8,8 @@
     <string name="open_accessibility_settings">Open accessibility settings</string>
     <string name="manage_accessibility_service">Manage accessibility service</string>
     <string name="open_app_details">Cannot enable it? Open app details</string>
-    <string name="restricted_settings_help">If Android shows “Restricted settings,” open App details, tap the top-right menu, allow restricted settings, then return and enable the service. The app does not read screen content or use the network.</string>
-    <string name="service_enabled">Enabled · Gesture zones are running</string>
+    <string name="restricted_settings_help">If Android shows “Restricted settings,” open App details, tap the top-right menu, allow restricted settings, then return and enable the service. The gesture service does not read screen content or use the network.</string>
+    <string name="service_enabled">Service enabled</string>
     <string name="service_disabled">Disabled · Enable Pixel Gesture in system settings</string>
     <string name="language_title">Language</string>
     <string name="language_description">The default language is English. This selection covers all in-app labels, actions and prompts.</string>
@@ -25,7 +25,7 @@
     <string name="section_top_title">Top-corner gestures</string>
     <string name="section_top_description">Disabled by default. The zones sit below the status bar and may overlap top app controls.</string>
     <string name="section_hardware_title">Hardware triggers</string>
-    <string name="section_hardware_description">Disabled by default. An enabled single-volume-key gesture takes priority over normal volume adjustment for that key.</string>
+    <string name="section_hardware_description">Off by default. Unmatched presses change volume; a double-press binding briefly delays a single press.</string>
     <string name="section_tuning_title">Behavior and maintenance</string>
     <string name="section_tuning_description">A wider zone is easier to trigger but can overlap native edge navigation.</string>
     <string name="show_section">Show</string>
@@ -40,7 +40,7 @@
     <string name="reset_confirm">Reset</string>
     <string name="cancel">Cancel</string>
     <string name="reset_done">Safe defaults restored</string>
-    <string name="footer">Pixel Gesture 0.6.0 · Local-only · Android 11+\n36 gesture triggers · Advanced groups load only when opened</string>
+    <string name="footer">Pixel Gesture %1$s · Android 11+</string>
     <string name="choose_app">Choose an app</string>
     <string name="loading_apps">Loading apps…</string>
     <string name="selected_app_format">Selected: %1$s · Tap to change</string>
@@ -89,4 +89,26 @@
     <string name="g_volume_down_double">Double-press Volume Down</string><string name="d_volume_down_double">Quickly press Volume Down twice</string>
     <string name="g_volume_up_long">Long-press Volume Up</string><string name="d_volume_up_long">Hold Volume Up for about 0.65 seconds</string>
     <string name="g_volume_down_long">Long-press Volume Down</string><string name="d_volume_down_long">Hold Volume Down for about 0.65 seconds</string>
+    <string name="setting_choice">%1$s: %2$s</string>
+    <string name="settings_unavailable">Open Settings from your device instead.</string>
+    <string name="service_paused">Service enabled · Gestures paused</string>
+    <string name="retry_app_list">App list unavailable · Tap to retry</string>
+    <string name="search_apps">Search by app name or package</string>
+    <string name="no_matching_apps">No matching apps</string>
+    <string name="updates_auto">Check automatically when the app opens</string>
+    <string name="updates_check">Check for updates</string>
+    <string name="updates_current">You have the latest version.</string>
+    <string name="updates_check_failed">Could not check GitHub for updates. Try again later.</string>
+    <string name="updates_available">Update available</string>
+    <string name="updates_download_detail">Download Pixel Gesture %1$s from GitHub? The app verifies the APK before offering to install it.</string>
+    <string name="updates_download">Download update</string>
+    <string name="updates_verify_failed">The update could not be downloaded or verified. Nothing was installed.</string>
+    <string name="updates_ready">Update verified</string>
+    <string name="updates_ready_detail">Android will ask you to confirm installation. Your settings stay on this device.</string>
+    <string name="updates_install">Open installer</string>
+    <string name="updates_permission">Installation permission required</string>
+    <string name="updates_permission_detail">Android requires permission for this app to open the package installer. You can leave it off and install releases manually.</string>
+    <string name="updates_open_settings">Open system settings</string>
+    <string name="updates_install_failed">Android could not open the installer. You can download the release from GitHub.</string>
+    <string name="unknown_action">Unsupported action · Choose another</string>
 </resources>

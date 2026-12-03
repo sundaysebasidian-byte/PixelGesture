@@ -1,6 +1,10 @@
 package com.pixelgesture;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.KeyguardManager;
+import android.media.AudioManager;
+import android.media.AudioAttributes;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
@@ -24,54 +28,58 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Toast;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /** Global gesture engine. It uses a narrow accessibility overlay instead of reading app content. */
 public class GestureAccessibilityService extends AccessibilityService implements SensorEventListener {
-    private static final long DOUBLE_TAP_MS = 320L;
-    private static final long LONG_PRESS_MS = 550L;
-    private static final long VOLUME_DOUBLE_MS = 360L;
-    private static final long VOLUME_LONG_MS = 650L;
-    private static final long SHAKE_COOLDOWN_MS = 1000L;
-    private static final float SWIPE_MIN_DP = 56f;
 
     private android.content.SharedPreferences prefs;
     private WindowManager windowManager;
-    private final Map<String, EdgeGestureView> overlays = new HashMap<>();
+    private final EdgeGestureView[] overlays = new EdgeGestureView[TouchGesture.KEYS.length];
     private SensorManager sensorManager;
     private Sensor accelerometer;
     private boolean shakeRegistered;
-    private long lastShakeAt;
-    private float lastAcceleration;
-    private boolean volumeUpPressed;
-    private boolean volumeDownPressed;
-    private boolean volumeChordTriggered;
-    private long volumeUpPressedAt;
-    private long volumeDownPressedAt;
-    private long lastVolumeUpTapAt;
-    private long lastVolumeDownTapAt;
-    private boolean volumeUpLongTriggered;
-    private boolean volumeDownLongTriggered;
+    private final HardwareShake shake = new HardwareShake();
+    private AudioManager audio;
+    private Vibrator vibrator;
+    private boolean vibratorResolved;
+    private VibrationEffect clickEffect;
+    private AudioAttributes clickAttributes;
+    private long lastFailureToast = -1;
+    private int volumeMask;
+    private boolean filterRequested;
     private final Handler keyHandler = new Handler(Looper.getMainLooper());
-    private final Runnable volumeUpLongRunnable = () -> {
-        if (volumeUpPressed && !volumeChordTriggered && isEnabled(AppConfig.VOLUME_UP_LONG)) {
-            volumeUpLongTriggered = true;
-            lastVolumeUpTapAt = 0L;
-            triggerGesture(AppConfig.VOLUME_UP_LONG);
+    private final HardwareKeys keys = new HardwareKeys(new HardwareKeys.Output() {
+        @Override public void gesture(int binding) {
+            if (binding == HardwareKeys.CHORD) triggerGesture(AppConfig.VOLUME_CHORD);
+            else if (binding == HardwareKeys.UP_LONG) triggerGesture(AppConfig.VOLUME_UP_LONG);
+            else if (binding == HardwareKeys.DOWN_LONG) triggerGesture(AppConfig.VOLUME_DOWN_LONG);
+            else if (binding == HardwareKeys.UP_DOUBLE) triggerGesture(AppConfig.VOLUME_UP_DOUBLE);
+            else if (binding == HardwareKeys.DOWN_DOUBLE) triggerGesture(AppConfig.VOLUME_DOWN_DOUBLE);
         }
-    };
-    private final Runnable volumeDownLongRunnable = () -> {
-        if (volumeDownPressed && !volumeChordTriggered && isEnabled(AppConfig.VOLUME_DOWN_LONG)) {
-            volumeDownLongTriggered = true;
-            lastVolumeDownTapAt = 0L;
-            triggerGesture(AppConfig.VOLUME_DOWN_LONG);
+        @Override public void volume(boolean up) {
+            if (audio == null) audio = getSystemService(AudioManager.class);
+            if (audio == null) return;
+            try {
+                if (audio.getMode() != AudioManager.MODE_NORMAL || audio.isVolumeFixed()) return;
+                // Android chooses the active route/stream. Never change DND or request policy access.
+                audio.adjustSuggestedStreamVolume(up ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+                        AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
+            } catch (SecurityException ignored) { /* System audio policy has the final say. */ }
+        }
+    });
+    private long nextKeyTick = HardwareKeys.NEVER;
+    private final Runnable keyTick = new Runnable() {
+        @Override public void run() {
+            nextKeyTick = HardwareKeys.NEVER;
+            keys.tick(SystemClock.uptimeMillis());
+            scheduleKeyTick();
+            if (volumeMask == 0) updateKeyFilter();
         }
     };
     private android.content.SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
@@ -84,19 +92,29 @@ public class GestureAccessibilityService extends AccessibilityService implements
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        // Android can reconnect an existing service instance.
+        if (prefs != null && preferenceListener != null) prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
+        stopShakeSensor();
+        keys.clear();
+        scheduleKeyTick();
         prefs = getSharedPreferences(AppConfig.PREFS, MODE_PRIVATE);
         AppConfig.ensureDefaults(prefs);
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         preferenceListener = (sharedPreferences, key) -> onPreferenceChanged(key);
         prefs.registerOnSharedPreferenceChangeListener(preferenceListener);
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        if (sensorManager != null) accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        accelerometer = null;
+        AccessibilityServiceInfo info = getServiceInfo();
+        filterRequested = info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
+        refreshVolumeBindings();
+
         refreshOverlays(true);
         updateShakeSensor();
     }
 
     private void onPreferenceChanged(String key) {
-        if (AppConfig.MASTER_ENABLED.equals(key)) {
+        if (key == null || AppConfig.MASTER_ENABLED.equals(key)) {
+            refreshVolumeBindings();
             refreshOverlays(false);
             updateShakeSensor();
             if (!prefs.getBoolean(AppConfig.MASTER_ENABLED, true)) onInterrupt();
@@ -107,86 +125,110 @@ public class GestureAccessibilityService extends AccessibilityService implements
             return;
         }
         String gesture = AppConfig.gestureForPreferenceKey(key);
-        if (gesture == null) return;
+        if (gesture == null) {
+            if (key != null && key.endsWith("_app_package"))
+                cancelTouchBinding(key.substring(0, key.length() - "_app_package".length()));
+            for (String name : AppConfig.HARDWARE_GESTURES) {
+                if (!AppConfig.SHAKE.equals(name) && AppConfig.appPackageKey(name).equals(key)) {
+                    refreshVolumeBindings();
+                    break;
+                }
+            }
+            return;
+        }
         if (AppConfig.SHAKE.equals(gesture)) updateShakeSensor();
-        if (AppConfig.contains(AppConfig.LEFT_GESTURES, gesture)
-                || AppConfig.contains(AppConfig.RIGHT_GESTURES, gesture)
-                || AppConfig.contains(AppConfig.BOTTOM_GESTURES, gesture)
-                || AppConfig.contains(AppConfig.TOP_LEFT_GESTURES, gesture)
-                || AppConfig.contains(AppConfig.TOP_RIGHT_GESTURES, gesture)) {
-            refreshOverlays(false);
-        }
+        else if (AppConfig.contains(AppConfig.HARDWARE_GESTURES, gesture)) refreshVolumeBindings();
+        if (cancelTouchBinding(gesture)) refreshOverlays(false);
     }
 
-    private void refreshOverlays(boolean forceRecreate) {
+    // Do not execute a gesture begun against an old target after the user rebinds it.
+    private boolean cancelTouchBinding(String gesture) {
+        for (int side = 0; side < TouchGesture.KEYS.length; side++) {
+            if (AppConfig.contains(TouchGesture.KEYS[side], gesture)) {
+                if (overlays[side] != null) overlays[side].cancelTouch();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void refreshOverlays(boolean invalidateTouches) {
         if (windowManager == null || prefs == null) return;
-        if (forceRecreate) removeAllOverlays();
-        boolean master = prefs.getBoolean(AppConfig.MASTER_ENABLED, true);
-        syncOverlay("left", EdgeGestureView.SIDE_LEFT, master && anyEnabled(AppConfig.LEFT_GESTURES));
-        syncOverlay("right", EdgeGestureView.SIDE_RIGHT, master && anyEnabled(AppConfig.RIGHT_GESTURES));
-        syncOverlay("bottom", EdgeGestureView.SIDE_BOTTOM, master && anyEnabled(AppConfig.BOTTOM_GESTURES));
-        syncOverlay("top_left", EdgeGestureView.SIDE_TOP_LEFT, master && anyEnabled(AppConfig.TOP_LEFT_GESTURES));
-        syncOverlay("top_right", EdgeGestureView.SIDE_TOP_RIGHT, master && anyEnabled(AppConfig.TOP_RIGHT_GESTURES));
-    }
-
-    private void syncOverlay(String name, int side, boolean needed) {
-        EdgeGestureView current = overlays.get(name);
-        if (needed && current == null) {
-            addOverlay(name, side);
-        } else if (!needed && current != null) {
-            try { windowManager.removeView(current); } catch (Exception ignored) { }
-            overlays.remove(name);
+        if (!prefs.getBoolean(AppConfig.MASTER_ENABLED, true)) { removeAllOverlays(); return; }
+        int[] masks = new int[overlays.length];
+        int enabled = 0;
+        for (int side = 0; side < masks.length; side++) {
+            String[] keys = TouchGesture.KEYS[side];
+            for (int i = 0; i < keys.length; i++) if (isEnabled(keys[i])) masks[side] |= 1 << i;
+            if (masks[side] != 0) enabled |= 1 << side;
         }
-    }
-
-    private void addOverlay(String name, int side) {
-        EdgeGestureView view = new EdgeGestureView(this, side);
-        int width = dp(Math.max(12, Math.min(40, prefs.getInt(AppConfig.EDGE_WIDTH, 18))));
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams();
-        params.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-        params.format = PixelFormat.TRANSLUCENT;
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
-        int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        int topInset = 0;
-        int bottomInset = 0;
+        if (enabled == 0) { removeAllOverlays(); return; }
+        android.util.DisplayMetrics display = getResources().getDisplayMetrics();
+        int width = display.widthPixels, height = display.heightPixels;
+        Insets insets = Insets.NONE;
         try {
             WindowMetrics metrics = windowManager.getCurrentWindowMetrics();
             Rect bounds = metrics.getBounds();
-            Insets bars = metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
-            screenHeight = bounds.height();
-            topInset = bars.top;
-            bottomInset = bars.bottom;
-        } catch (Exception ignored) { }
-        if (side == EdgeGestureView.SIDE_BOTTOM) {
-            params.gravity = Gravity.BOTTOM;
-            params.width = WindowManager.LayoutParams.MATCH_PARENT;
-            params.height = width;
-            params.y = Math.max(bottomInset, dp(8));
-        } else if (side == EdgeGestureView.SIDE_TOP_LEFT || side == EdgeGestureView.SIDE_TOP_RIGHT) {
-            params.gravity = (side == EdgeGestureView.SIDE_TOP_LEFT ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP;
-            params.width = dp(88);
-            params.height = width;
-            params.y = topInset + dp(4);
-        } else {
-            params.gravity = (side == EdgeGestureView.SIDE_LEFT ? Gravity.LEFT : Gravity.RIGHT) | Gravity.TOP;
-            params.width = width;
-            params.height = Math.max(dp(240), screenHeight - topInset - bottomInset - dp(24));
-            params.y = topInset + dp(12);
+            width = bounds.width();
+            height = bounds.height();
+            insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+        } catch (IllegalStateException | WindowManager.InvalidDisplayException ignored) { }
+        TouchLayout.Box[] boxes = TouchLayout.plan(width, height, insets.left, insets.top,
+                insets.right, insets.bottom, display.density, prefs.getInt(AppConfig.EDGE_WIDTH, 18), enabled);
+        for (int side = 0; side < masks.length; side++)
+            syncOverlay(side, boxes[side], masks[side], invalidateTouches);
+    }
+
+    private void syncOverlay(int side, TouchLayout.Box b, int mask, boolean invalidateTouches) {
+        EdgeGestureView view = overlays[side];
+        if (b == null) { removeOverlay(side); return; }
+        if (view != null) {
+            if (invalidateTouches) view.cancelTouch();
+            view.configure(mask);
+            WindowManager.LayoutParams p = (WindowManager.LayoutParams) view.getLayoutParams();
+            if (p.x == b.x && p.y == b.y && p.width == b.w && p.height == b.h) return;
+            view.cancelTouch();
+            p.x = b.x; p.y = b.y; p.width = b.w; p.height = b.h;
+            try {
+                windowManager.updateViewLayout(view, p);
+                return;
+            } catch (IllegalArgumentException | IllegalStateException | WindowManager.InvalidDisplayException ignored) {
+                removeOverlay(side);
+            }
         }
+        view = new EdgeGestureView(this, side);
+        view.configure(mask);
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams();
+        p.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+        p.format = PixelFormat.TRANSLUCENT;
+        p.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+        p.setFitInsetsTypes(0); // TouchLayout applies bars and cutouts exactly once, including landscape.
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.x = b.x; p.y = b.y; p.width = b.w; p.height = b.h;
         try {
-            windowManager.addView(view, params);
-            overlays.put(name, view);
-        } catch (WindowManager.BadTokenException | IllegalStateException ignored) {
-            // The system can tear down an accessibility window during a user switch.
+            windowManager.addView(view, p);
+            overlays[side] = view;
+        } catch (WindowManager.BadTokenException | WindowManager.InvalidDisplayException | IllegalStateException ignored) {
+            // The system can tear down an accessibility window during a user/display switch.
         }
     }
 
+    private void removeOverlay(int side) {
+        EdgeGestureView view = overlays[side];
+        if (view == null) return;
+        view.cancelTouch(); // Removal can be asynchronous; no action after pause.
+        overlays[side] = null;
+        try { windowManager.removeView(view); } catch (IllegalArgumentException ignored) { }
+    }
+
+    private void cancelOverlayTouches() {
+        for (EdgeGestureView view : overlays) if (view != null) view.cancelTouch();
+    }
+
     private void removeAllOverlays() {
-        for (EdgeGestureView view : overlays.values()) {
-            try { windowManager.removeView(view); } catch (Exception ignored) { }
-        }
-        overlays.clear();
+        for (int i = 0; i < overlays.length; i++) removeOverlay(i);
     }
 
     private boolean isEnabled(String key) {
@@ -202,22 +244,26 @@ public class GestureAccessibilityService extends AccessibilityService implements
     }
 
     private void updateShakeSensor() {
-        if (sensorManager == null || accelerometer == null) return;
-        boolean shouldRegister = prefs.getBoolean(AppConfig.MASTER_ENABLED, true) && isEnabled(AppConfig.SHAKE);
-        if (shouldRegister && !shakeRegistered) {
-            lastAcceleration = 9.8f;
-            // UI-rate sampling is responsive enough for shake detection and uses less power
-            // than game-rate sampling while the accessibility service is active.
-            shakeRegistered = sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
-        } else if (!shouldRegister && shakeRegistered) {
-            sensorManager.unregisterListener(this);
-            shakeRegistered = false;
-        }
+        boolean wanted = prefs.getBoolean(AppConfig.MASTER_ENABLED, true) && isEnabled(AppConfig.SHAKE);
+        if (!wanted) { stopShakeSensor(); return; }
+        if (sensorManager == null || shakeRegistered) return;
+        if (accelerometer == null) accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, false);
+        if (accelerometer == null) return;
+        shake.reset();
+        shakeRegistered = sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
+    }
+
+    private void stopShakeSensor() {
+        if (sensorManager != null && shakeRegistered) sensorManager.unregisterListener(this);
+        shakeRegistered = false;
+        shake.reset();
     }
 
     public void triggerGesture(String key) {
-        if (!prefs.getBoolean(AppConfig.MASTER_ENABLED, true) || !isEnabled(key)) return;
-        performAction(key, prefs.getString(key, AppConfig.NONE));
+        if (prefs == null || !prefs.getBoolean(AppConfig.MASTER_ENABLED, true)
+                || !prefs.getBoolean(AppConfig.enabledKey(key), false)) return;
+        String action = prefs.getString(key, AppConfig.NONE);
+        if (action != null && !AppConfig.NONE.equals(action)) performAction(key, action);
     }
 
     private void performAction(String gestureKey, String action) {
@@ -247,7 +293,10 @@ public class GestureAccessibilityService extends AccessibilityService implements
                 case AppConfig.POWER_DIALOG:
                     performed = performGlobalAction(GLOBAL_ACTION_POWER_DIALOG); break;
                 case AppConfig.CAMERA:
-                    Intent camera = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
+                    KeyguardManager guard = getSystemService(KeyguardManager.class);
+                    Intent camera = new Intent(guard != null && guard.isKeyguardLocked()
+                            ? MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE
+                            : MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
                     camera.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(camera);
                     performed = true;
@@ -261,7 +310,9 @@ public class GestureAccessibilityService extends AccessibilityService implements
                         startActivity(launchIntent);
                         performed = true;
                     } else {
-                        Toast.makeText(this, LanguageManager.getString(this, R.string.choose_app_first), Toast.LENGTH_SHORT).show();
+                        actionFailure(packageName == null || packageName.isEmpty()
+                                ? R.string.choose_app_first : R.string.pg_selected_app_unavailable);
+                        return;
                     }
                     break;
                 case AppConfig.SETTINGS:
@@ -276,90 +327,96 @@ public class GestureAccessibilityService extends AccessibilityService implements
         } catch (Exception ignored) {
             performed = false;
         }
-        if (performed && prefs.getBoolean(AppConfig.HAPTIC, true)) vibrateBriefly();
+        if (!performed) actionFailure(R.string.pg_shortcut_unavailable);
+        else if (prefs.getBoolean(AppConfig.HAPTIC, true)) vibrateBriefly();
+    }
+
+    private void actionFailure(int message) {
+        long now = SystemClock.uptimeMillis();
+        if (lastFailureToast >= 0 && now - lastFailureToast < 1500) return;
+        lastFailureToast = now;
+        Toast.makeText(this, LanguageManager.getString(this, message), Toast.LENGTH_SHORT).show();
     }
 
     @SuppressWarnings("deprecation")
     private void vibrateBriefly() {
-        Vibrator vibrator;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            VibratorManager manager = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE);
-            vibrator = manager == null ? null : manager.getDefaultVibrator();
-        } else {
-            vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+        if (!vibratorResolved) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager manager = getSystemService(VibratorManager.class);
+                vibrator = manager == null ? null : manager.getDefaultVibrator();
+            } else vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (vibrator != null && !vibrator.hasVibrator()) vibrator = null;
+            vibratorResolved = true;
+            if (vibrator != null) {
+                clickEffect = VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE);
+                clickAttributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+            }
         }
-        if (vibrator == null || !vibrator.hasVibrator()) return;
-        vibrator.vibrate(VibrationEffect.createOneShot(18, VibrationEffect.DEFAULT_AMPLITUDE));
+        if (vibrator != null) {
+            try { vibrator.vibrate(clickEffect, clickAttributes); }
+            catch (SecurityException ignored) { /* Haptic policy must not interrupt a completed action. */ }
+        }
     }
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private void refreshVolumeBindings() {
+        int bits = 0;
+        if (prefs.getBoolean(AppConfig.MASTER_ENABLED, true)) {
+            if (isEnabled(AppConfig.VOLUME_CHORD)) bits |= HardwareKeys.CHORD;
+            if (isEnabled(AppConfig.VOLUME_UP_DOUBLE)) bits |= HardwareKeys.UP_DOUBLE;
+            if (isEnabled(AppConfig.VOLUME_DOWN_DOUBLE)) bits |= HardwareKeys.DOWN_DOUBLE;
+            if (isEnabled(AppConfig.VOLUME_UP_LONG)) bits |= HardwareKeys.UP_LONG;
+            if (isEnabled(AppConfig.VOLUME_DOWN_LONG)) bits |= HardwareKeys.DOWN_LONG;
+        }
+        volumeMask = bits;
+        keys.configure(bits, SystemClock.uptimeMillis());
+        scheduleKeyTick();
+        updateKeyFilter();
+    }
+
+    private void updateKeyFilter() {
+        // If paused mid-press, consume the matching UP before giving the stream back.
+        boolean wanted = volumeMask != 0 || keys.hasHeld();
+        if (filterRequested == wanted) return;
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        if (wanted) info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        else info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        setServiceInfo(info);
+        filterRequested = wanted;
+    }
+
+    private void scheduleKeyTick() {
+        long deadline = keys.deadline();
+        if (deadline == nextKeyTick) return;
+        if (nextKeyTick != HardwareKeys.NEVER) keyHandler.removeCallbacks(keyTick);
+        nextKeyTick = deadline;
+        if (deadline != HardwareKeys.NEVER) keyHandler.postAtTime(keyTick, deadline);
+    }
+
     @Override
     public boolean onKeyEvent(KeyEvent event) {
-        if (prefs == null || !prefs.getBoolean(AppConfig.MASTER_ENABLED, true)
-                || !anyEnabled(AppConfig.VOLUME_CHORD, AppConfig.VOLUME_UP_DOUBLE,
-                AppConfig.VOLUME_DOWN_DOUBLE, AppConfig.VOLUME_UP_LONG, AppConfig.VOLUME_DOWN_LONG)) return false;
         int code = event.getKeyCode();
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
-        boolean interceptKey = code == KeyEvent.KEYCODE_VOLUME_UP
-                ? anyEnabled(AppConfig.VOLUME_UP_DOUBLE, AppConfig.VOLUME_UP_LONG)
-                : anyEnabled(AppConfig.VOLUME_DOWN_DOUBLE, AppConfig.VOLUME_DOWN_LONG);
-        long now = SystemClock.uptimeMillis();
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            if (code == KeyEvent.KEYCODE_VOLUME_UP) {
-                volumeUpPressed = true;
-                volumeUpPressedAt = now;
-                volumeUpLongTriggered = false;
-                if (isEnabled(AppConfig.VOLUME_UP_LONG)) {
-                    keyHandler.postDelayed(volumeUpLongRunnable, VOLUME_LONG_MS);
-                }
-            } else {
-                volumeDownPressed = true;
-                volumeDownPressedAt = now;
-                volumeDownLongTriggered = false;
-                if (isEnabled(AppConfig.VOLUME_DOWN_LONG)) {
-                    keyHandler.postDelayed(volumeDownLongRunnable, VOLUME_LONG_MS);
-                }
-            }
-            if (isEnabled(AppConfig.VOLUME_CHORD) && volumeUpPressed && volumeDownPressed && !volumeChordTriggered
-                    && Math.abs(volumeUpPressedAt - volumeDownPressedAt) <= 500L) {
-                volumeChordTriggered = true;
-                lastVolumeUpTapAt = 0L;
-                lastVolumeDownTapAt = 0L;
-                keyHandler.removeCallbacks(volumeUpLongRunnable);
-                keyHandler.removeCallbacks(volumeDownLongRunnable);
-                triggerGesture(AppConfig.VOLUME_CHORD);
-            }
-        } else if (event.getAction() == KeyEvent.ACTION_UP) {
-            boolean chordWasTriggered = volumeChordTriggered;
-            if (code == KeyEvent.KEYCODE_VOLUME_UP) {
-                volumeUpPressed = false;
-                keyHandler.removeCallbacks(volumeUpLongRunnable);
-                if (!chordWasTriggered && !volumeUpLongTriggered && isEnabled(AppConfig.VOLUME_UP_DOUBLE)) {
-                    if (now - lastVolumeUpTapAt <= VOLUME_DOUBLE_MS) {
-                        lastVolumeUpTapAt = 0L;
-                        triggerGesture(AppConfig.VOLUME_UP_DOUBLE);
-                    } else {
-                        lastVolumeUpTapAt = now;
-                    }
-                }
-            } else {
-                volumeDownPressed = false;
-                keyHandler.removeCallbacks(volumeDownLongRunnable);
-                if (!chordWasTriggered && !volumeDownLongTriggered && isEnabled(AppConfig.VOLUME_DOWN_DOUBLE)) {
-                    if (now - lastVolumeDownTapAt <= VOLUME_DOUBLE_MS) {
-                        lastVolumeDownTapAt = 0L;
-                        triggerGesture(AppConfig.VOLUME_DOWN_DOUBLE);
-                    } else {
-                        lastVolumeDownTapAt = now;
-                    }
-                }
-            }
-            if (!volumeUpPressed && !volumeDownPressed) volumeChordTriggered = false;
+        int action = event.getAction();
+        if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return false;
+        if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && volumeMask != 0) {
+            // A volume key may silence an incoming call; do not approximate telephony or fixed routes.
+            if (audio == null) audio = getSystemService(AudioManager.class);
+            if (audio == null || audio.getMode() != AudioManager.MODE_NORMAL || audio.isVolumeFixed()) return false;
         }
-        return interceptKey;
+        boolean consumed = keys.key(event.getDeviceId(), code == KeyEvent.KEYCODE_VOLUME_UP,
+                action == KeyEvent.ACTION_DOWN, event.isCanceled(), event.getRepeatCount(),
+                event.getDownTime(), event.getEventTime());
+        if (consumed || nextKeyTick != HardwareKeys.NEVER) {
+            scheduleKeyTick();
+            if (volumeMask == 0) updateKeyFilter();
+        }
+        return consumed;
     }
 
     @Override
@@ -370,14 +427,8 @@ public class GestureAccessibilityService extends AccessibilityService implements
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (event.sensor.getType() != Sensor.TYPE_ACCELEROMETER || !isEnabled(AppConfig.SHAKE)) return;
-        float x = event.values[0], y = event.values[1], z = event.values[2];
-        float magnitude = (float) Math.sqrt(x * x + y * y + z * z);
-        float delta = Math.abs(magnitude - lastAcceleration);
-        lastAcceleration = magnitude;
-        long now = SystemClock.uptimeMillis();
-        if (delta > 8.5f && now - lastShakeAt > SHAKE_COOLDOWN_MS) {
-            lastShakeAt = now;
+        if (shakeRegistered && event.sensor == accelerometer && shake.sample(event.timestamp,
+                SystemClock.elapsedRealtimeNanos(), event.values[0], event.values[1], event.values[2])) {
             triggerGesture(AppConfig.SHAKE);
         }
     }
@@ -389,204 +440,75 @@ public class GestureAccessibilityService extends AccessibilityService implements
 
     @Override
     public void onInterrupt() {
-        keyHandler.removeCallbacks(volumeUpLongRunnable);
-        keyHandler.removeCallbacks(volumeDownLongRunnable);
-        volumeUpPressed = false;
-        volumeDownPressed = false;
-        volumeChordTriggered = false;
-        volumeUpLongTriggered = false;
-        volumeDownLongTriggered = false;
-        lastVolumeUpTapAt = 0L;
-        lastVolumeDownTapAt = 0L;
+        cancelOverlayTouches();
+        keys.configure(volumeMask, SystemClock.uptimeMillis());
+        scheduleKeyTick();
+        shake.reset();
     }
 
     @Override
     public void onDestroy() {
         if (prefs != null && preferenceListener != null) prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
-        if (sensorManager != null && shakeRegistered) sensorManager.unregisterListener(this);
-        shakeRegistered = false;
-        keyHandler.removeCallbacks(volumeUpLongRunnable);
-        keyHandler.removeCallbacks(volumeDownLongRunnable);
+        stopShakeSensor();
+        keys.clear();
+        scheduleKeyTick();
         removeAllOverlays();
         super.onDestroy();
     }
 
-    public static class EdgeGestureView extends View {
-        public static final int SIDE_LEFT = 0;
-        public static final int SIDE_RIGHT = 1;
-        public static final int SIDE_BOTTOM = 2;
-        public static final int SIDE_TOP_LEFT = 3;
-        public static final int SIDE_TOP_RIGHT = 4;
-
+    static final class EdgeGestureView extends View implements TouchGesture.Output {
         private final GestureAccessibilityService service;
-        private final int side;
-        private float downX;
-        private float downY;
-        private long downAt;
-        private long lastTapAt;
-        private int tapCount;
-        private boolean longTriggered;
-        private final Runnable longPressRunnable;
-        private final Runnable tapRunnable;
+        private final TouchGesture gesture;
+        private final Handler handler = new Handler(Looper.getMainLooper());
+        private final Runnable holdTimeout;
+        private final Runnable doubleTimeout;
 
         EdgeGestureView(GestureAccessibilityService service, int side) {
             super(service);
             this.service = service;
-            this.side = side;
-            this.longPressRunnable = () -> {
-                String key = longPressKey();
-                if (!this.longTriggered && this.service.isEnabled(key)) {
-                    this.longTriggered = true;
-                    this.service.triggerGesture(key);
-                }
-            };
-            this.tapRunnable = () -> {
-                if (this.tapCount == 2) this.service.triggerGesture(doubleTapKey());
-                resetTapSequence();
-            };
-            setBackgroundColor(android.graphics.Color.TRANSPARENT);
-            setClickable(true);
+            gesture = new TouchGesture(side, this);
+            holdTimeout = gesture::onHold;
+            doubleTimeout = gesture::onDoubleTimeout;
+            // A transparent input strip is not an actionable item for screen readers.
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    downX = event.getRawX();
-                    downY = event.getRawY();
-                    downAt = SystemClock.uptimeMillis();
-                    longTriggered = false;
-                    postDelayed(longPressRunnable, LONG_PRESS_MS);
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (Math.abs(event.getRawX() - downX) > dp(24) || Math.abs(event.getRawY() - downY) > dp(24)) {
-                        removeCallbacks(longPressRunnable);
-                    }
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    removeCallbacks(longPressRunnable);
-                    if (longTriggered) return true;
-                    float dx = event.getRawX() - downX;
-                    float dy = event.getRawY() - downY;
-                    long elapsed = SystemClock.uptimeMillis() - downAt;
-                    float min = dp((int) SWIPE_MIN_DP);
-                    if (Math.abs(dx) < dp(28) && Math.abs(dy) < dp(28) && elapsed < 450L) {
-                        handleTap();
-                        return true;
-                    }
-                    resetTapSequence();
-                    float inward = side == SIDE_LEFT ? dx : -dx;
-                    if (isSideEdge() && inward >= min && Math.abs(dy) >= min) {
-                        String diagonalKey;
-                        if (side == SIDE_LEFT) {
-                            diagonalKey = dy < 0 ? AppConfig.LEFT_IN_UP : AppConfig.LEFT_IN_DOWN;
-                        } else {
-                            diagonalKey = dy < 0 ? AppConfig.RIGHT_IN_UP : AppConfig.RIGHT_IN_DOWN;
-                        }
-                        if (service.isEnabled(diagonalKey)) {
-                            service.triggerGesture(diagonalKey);
-                            return true;
-                        }
-                    }
-                    if (side == SIDE_BOTTOM && -dy >= min && Math.abs(dx) >= min) {
-                        String diagonalKey = dx < 0 ? AppConfig.BOTTOM_UP_LEFT : AppConfig.BOTTOM_UP_RIGHT;
-                        if (service.isEnabled(diagonalKey)) {
-                            service.triggerGesture(diagonalKey);
-                            return true;
-                        }
-                    }
-                    if (side == SIDE_BOTTOM && Math.abs(dx) >= min && Math.abs(dx) > Math.abs(dy)) {
-                        service.triggerGesture(dx < 0 ? AppConfig.BOTTOM_LEFT : AppConfig.BOTTOM_RIGHT);
-                    } else if (side == SIDE_BOTTOM && -dy >= min && Math.abs(dy) > Math.abs(dx)) {
-                        service.triggerGesture(AppConfig.BOTTOM_UP);
-                    } else if (isTopEdge() && dy >= min && Math.abs(dy) > Math.abs(dx)) {
-                        service.triggerGesture(side == SIDE_TOP_LEFT
-                                ? AppConfig.TOP_LEFT_DOWN : AppConfig.TOP_RIGHT_DOWN);
-                    } else if (side == SIDE_LEFT && dx >= min && Math.abs(dx) > Math.abs(dy)) {
-                        service.triggerGesture(AppConfig.LEFT_IN);
-                    } else if (side == SIDE_RIGHT && -dx >= min && Math.abs(dx) > Math.abs(dy)) {
-                        service.triggerGesture(AppConfig.RIGHT_IN);
-                    } else if (isSideEdge() && Math.abs(dy) >= min && Math.abs(dy) > Math.abs(dx)) {
-                        String key;
-                        if (side == SIDE_LEFT) key = dy < 0 ? AppConfig.LEFT_UP : AppConfig.LEFT_DOWN;
-                        else key = dy < 0 ? AppConfig.RIGHT_UP : AppConfig.RIGHT_DOWN;
-                        service.triggerGesture(key);
-                    }
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    removeCallbacks(longPressRunnable);
-                    resetTapSequence();
-                    longTriggered = false;
-                    return true;
-                default:
-                    return true;
+        void configure(int mask) {
+            ViewConfiguration system = ViewConfiguration.get(getContext());
+            gesture.configure(system.getScaledTouchSlop(), system.getScaledDoubleTapSlop(),
+                    Math.round(56 * getResources().getDisplayMetrics().density),
+                    ViewConfiguration.getLongPressTimeout(), ViewConfiguration.getDoubleTapTimeout(), mask);
+        }
+
+        void cancelTouch() { gesture.cancel(); }
+        @Override public void fire(String key) { service.triggerGesture(key); }
+        @Override public void scheduleHold(long at) { handler.postAtTime(holdTimeout, at); }
+        @Override public void cancelHold() { handler.removeCallbacks(holdTimeout); }
+        @Override public void scheduleDouble(long at) { handler.postAtTime(doubleTimeout, at); }
+        @Override public void cancelDouble() { handler.removeCallbacks(doubleTimeout); }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            int action = event.getActionMasked();
+            if (event.getPointerCount() != 1 || action == MotionEvent.ACTION_CANCEL
+                    || (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0
+                    || (event.getButtonState() & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_TERTIARY)) != 0) {
+                gesture.cancel();
+                return true;
             }
-        }
-
-        private void handleTap() {
-            long now = SystemClock.uptimeMillis();
-            removeCallbacks(tapRunnable);
-            tapCount = now - lastTapAt <= DOUBLE_TAP_MS ? tapCount + 1 : 1;
-            lastTapAt = now;
-            String tripleKey = tripleTapKey();
-            if (tapCount >= 3 && service.isEnabled(tripleKey)) {
-                service.triggerGesture(tripleKey);
-                resetTapSequence();
-            } else if (tapCount >= 2) {
-                if (service.isEnabled(tripleKey)) {
-                    postDelayed(tapRunnable, DOUBLE_TAP_MS);
-                } else {
-                    service.triggerGesture(doubleTapKey());
-                    resetTapSequence();
-                }
+            if (action == MotionEvent.ACTION_DOWN) {
+                gesture.down(event.getX(), event.getY(), event.getEventTime());
+            } else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
+                // Android can batch move samples; a trip out and back still cancels a stationary hold/tap.
+                for (int i = 0; i < event.getHistorySize(); i++)
+                    gesture.sample(event.getHistoricalX(i), event.getHistoricalY(i));
+                if (action == MotionEvent.ACTION_MOVE) gesture.sample(event.getX(), event.getY());
+                else gesture.up(event.getX(), event.getY(), event.getEventTime());
             }
+            return true;
         }
 
-        private String doubleTapKey() {
-            if (side == SIDE_LEFT) return AppConfig.LEFT_DOUBLE;
-            if (side == SIDE_RIGHT) return AppConfig.RIGHT_DOUBLE;
-            if (side == SIDE_BOTTOM) return AppConfig.BOTTOM_DOUBLE;
-            if (side == SIDE_TOP_LEFT) return AppConfig.TOP_LEFT_DOUBLE;
-            return AppConfig.TOP_RIGHT_DOUBLE;
-        }
-
-        private String tripleTapKey() {
-            if (side == SIDE_LEFT) return AppConfig.LEFT_TRIPLE;
-            if (side == SIDE_RIGHT) return AppConfig.RIGHT_TRIPLE;
-            if (side == SIDE_BOTTOM) return AppConfig.BOTTOM_TRIPLE;
-            return AppConfig.NONE;
-        }
-
-        private String longPressKey() {
-            if (side == SIDE_LEFT) return AppConfig.LEFT_LONG;
-            if (side == SIDE_RIGHT) return AppConfig.RIGHT_LONG;
-            if (side == SIDE_BOTTOM) return AppConfig.BOTTOM_LONG;
-            if (side == SIDE_TOP_LEFT) return AppConfig.TOP_LEFT_LONG;
-            return AppConfig.TOP_RIGHT_LONG;
-        }
-
-        private boolean isSideEdge() {
-            return side == SIDE_LEFT || side == SIDE_RIGHT;
-        }
-
-        private boolean isTopEdge() {
-            return side == SIDE_TOP_LEFT || side == SIDE_TOP_RIGHT;
-        }
-
-        private void resetTapSequence() {
-            removeCallbacks(tapRunnable);
-            tapCount = 0;
-            lastTapAt = 0L;
-        }
-
-        private int dp(int value) {
-            return Math.round(value * getResources().getDisplayMetrics().density);
-        }
-
-        @Override
-        protected void onDetachedFromWindow() {
-            removeCallbacks(longPressRunnable);
-            removeCallbacks(tapRunnable);
+        @Override protected void onDetachedFromWindow() {
+            gesture.cancel();
             super.onDetachedFromWindow();
         }
     }

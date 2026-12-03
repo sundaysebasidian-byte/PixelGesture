@@ -8,11 +8,13 @@ android {
     buildToolsVersion "33.0.2"
 
     defaultConfig {
-        applicationId "com.pixelgesture"
+        applicationId "com.pixelgesture.next"
         minSdk 30
         targetSdk 33
-        versionCode 7
-        versionName "0.6.0"
+        versionCode 8
+        def releaseVersion = "0.7.0"
+        versionName releaseVersion
+        resValue "string", "pg_version_name", releaseVersion
     }
 
     buildTypes {

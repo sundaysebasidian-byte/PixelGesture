@@ -6,18 +6,18 @@ tasks.register("verifyTranslations") {
     group = "verification"
     description = "Checks English and Simplified Chinese resource parity and Java string hygiene."
 
-    def englishFile = file("app/src/main/res/values/strings.xml")
-    def chineseFile = file("app/src/main/res/values-zh-rCN/strings.xml")
+    def englishFile = fileTree("app/src/main/res/values") { include "*.xml" }
+    def chineseFile = fileTree("app/src/main/res/values-zh-rCN") { include "*.xml" }
     inputs.files(englishFile, chineseFile)
     inputs.files(fileTree("app/src/main/java") { include "**/*.java" })
 
     doLast {
-        def resourceNames = { File resourceFile ->
-            def resources = new XmlSlurper(false, false).parse(resourceFile)
-            resources.children()
-                    .findAll { node -> node.name() in ["string", "string-array", "plurals"] }
-                    .collect { node -> node.@name.text() }
-                    .toSet()
+        def resourceNames = { files ->
+            files.files.collectMany { resourceFile ->
+                new XmlSlurper(false, false).parse(resourceFile).children()
+                        .findAll { node -> node.name() in ["string", "string-array", "plurals"] }
+                        .collect { node -> node.@name.text() }
+            }.toSet()
         }
 
         def english = resourceNames(englishFile)

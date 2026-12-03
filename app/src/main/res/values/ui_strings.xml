@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="section_updates_title">Updates</string>
+    <string name="section_enabled_count">%1$d of %2$d on</string>
+</resources>

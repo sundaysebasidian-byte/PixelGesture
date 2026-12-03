@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filled accent button. Ripple follows the system animator scale. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/pg_ripple">
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="14dp" />
+                    <solid android:color="@color/pg_primary" />
+                    <stroke android:width="2dp" android:color="@color/pg_on_surface" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="14dp" />
+                    <solid android:color="@color/pg_primary" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

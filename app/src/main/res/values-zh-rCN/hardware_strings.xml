@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_selected_app_unavailable">所选应用已不可用，请重新选择。</string>
+    <string name="pg_shortcut_unavailable">暂时无法执行此操作。</string>
+</resources>
