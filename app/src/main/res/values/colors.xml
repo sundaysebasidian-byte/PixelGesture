@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="pg_background">#101016</color>
-    <color name="pg_surface">#1E1B23</color>
-    <color name="pg_surface_variant">#2B2932</color>
-    <color name="pg_primary">#D0BCFF</color>
-    <color name="pg_on_primary">#381E72</color>
-    <color name="pg_on_surface">#E6E0E9</color>
-    <color name="pg_on_surface_variant">#CAC4D0</color>
-    <color name="pg_outline">#938F99</color>
-    <color name="pg_success">#B6F2C2</color>
+    <!-- Light: warm paper neutrals with a deep, muted lavender accent. -->
+    <color name="pg_background">#F7F6F9</color>
+    <color name="pg_surface">#FFFFFF</color>
+    <color name="pg_surface_variant">#EFEDF3</color>
+    <color name="pg_primary">#5B4A9A</color>
+    <color name="pg_on_primary">#FFFFFF</color>
+    <color name="pg_on_surface">#1B1A1F</color>
+    <color name="pg_on_surface_variant">#4F4C57</color>
+    <color name="pg_outline">#79767F</color>
+    <color name="pg_hairline">#DEDBE4</color>
+    <color name="pg_ripple">#265B4A9A</color>
+    <color name="pg_success">#2E7D4A</color>
+    <color name="pg_warning">#8F6400</color>
+    <color name="pg_off">#B3261E</color>
 </resources>

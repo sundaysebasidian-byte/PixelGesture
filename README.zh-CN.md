@@ -14,8 +14,10 @@ Pixel Gesture 是为 Google Pixel 手机设计的纯本地手势层。它通过 
 - 英语/简体中文完整切换，默认英语
 - 手势总开关、安全重置、12–40 dp 热区宽度与可选震动反馈
 - 进阶设置延迟创建，应用列表在后台加载并缓存
-- 无网络权限、无统计、无广告、无账号，也不读取屏幕内容
+- 手势本地运行；可选 GitHub 更新检查，无统计、广告或账号，也不读取屏幕内容
 - 安全默认仅启用左右向内滑返回
+
+> 0.7.0（Pixel Gesture Next）采用新的应用标识和签名，可与 0.6.x 并存，不会覆盖旧应用或读取它的设置。可以保留旧版、手动重设需要的手势；在 Android 系统的无障碍设置里先关闭旧的 **Pixel Gesture** 服务，再开启 **Pixel Gesture Next**。不需要卸载旧应用，旧设置会保留。之后使用同一签名更新 Next 可保留设置。
 
 ## 系统要求
 
@@ -29,8 +31,8 @@ Pixel Gesture 是为 Google Pixel 手机设计的纯本地手势层。它通过 
 
 1. 从仓库的 **Releases** 页面下载 APK。
 2. 对照 Release 说明验证 APK 的 SHA-256。
-3. 安装或覆盖更新；覆盖更新必须使用相同签名证书。
-4. 打开 Pixel Gesture，点击“打开无障碍设置”。
+3. 0.7.0 需首次安装 Pixel Gesture Next，与旧版并存。后续更新 Next 才覆盖安装，且必须使用同一张签名证书。
+4. 打开 Pixel Gesture Next，点击“打开无障碍设置”。
 5. 在已安装的无障碍服务中启用 Pixel Gesture。
 
 Android 13 及以上可能限制侧载应用启用无障碍服务。若显示“受限设置”，请进入应用详情，从右上角菜单允许受限设置，再返回启用服务。
@@ -47,11 +49,11 @@ Debug APK 位于 `app/build/outputs/apk/debug/`。仓库生成的 Release APK �
 
 ## 隐私与无障碍说明
 
-Pixel Gesture 的无障碍服务仅用于建立窄手势热区、接收用户主动启用的硬件按键事件并执行所配置的系统动作。配置明确设为 `canRetrieveWindowContent=false`。应用没有网络权限，不收集或传输用户数据。完整说明见[隐私声明](docs/PRIVACY.md)。
+Pixel Gesture 的无障碍服务仅用于建立窄手势热区、接收用户主动启用的硬件按键事件并执行所配置的系统动作。配置明确设为 `canRetrieveWindowContent=false`。只有独立的更新功能会在用户手动检查、主动开启自动检查或下载更新时连接 GitHub，不上传手势或已安装应用数据。完整说明见[隐私声明](docs/PRIVACY.md)。
 
 ## 项目文档
 
-- [更新日志](CHANGELOG.md)
+- [发布记录](https://sundaysebasidian-byte.github.io/PixelGesture/) · [更新日志源文件](CHANGELOG.md)
 - [架构说明](docs/ARCHITECTURE.md)
 - [测试指南](docs/TESTING.md)
 - [发布流程](docs/RELEASING.md)

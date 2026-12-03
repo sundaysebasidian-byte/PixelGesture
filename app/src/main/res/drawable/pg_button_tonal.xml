@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quiet value/secondary button: tonal fill, hairline edge, accent focus ring. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/pg_ripple">
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <corners android:radius="14dp" />
+                    <solid android:color="@color/pg_surface_variant" />
+                    <stroke android:width="2dp" android:color="@color/pg_primary" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="14dp" />
+                    <solid android:color="@color/pg_surface_variant" />
+                    <stroke android:width="1dp" android:color="@color/pg_hairline" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

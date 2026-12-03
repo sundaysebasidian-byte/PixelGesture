@@ -1,6 +1,6 @@
 # Architecture
 
-Pixel Gesture intentionally has no network or third-party runtime dependencies.
+The gesture engine runs locally. Only the optional updater connects to GitHub. There are no third-party runtime dependencies.
 
 ## Components
 

@@ -10,6 +10,28 @@ All notable changes are documented here. The project follows semantic versioning
 - Gesture sensitivity and timing profiles
 - Import and export of gesture configuration
 
+## [0.7.0] - 2026-12-04
+
+Pixel Gesture Next uses a new Android app ID and publisher key. It installs
+alongside 0.6.x rather than replacing it. Disable the old accessibility service
+in Android settings before enabling Next; the previous app and its data stay intact.
+
+### Fixes
+
+- Prevented false double taps across distant targets, accidental multi-finger
+  holds, and gestures that fired after cancellation or a binding change.
+- Preserved ordinary volume-key behavior around custom shortcuts and reduced
+  accidental shake triggers.
+- Kept the current action until a valid new app target is selected and made
+  app-picker failures retryable.
+
+### Improvements
+
+- Updated the settings layout, compact gesture groups and accessible light/dark UI.
+- Added optional GitHub update checks with APK integrity and identity validation
+  before opening Android's normal installer.
+- Reduced work per touch event and redundant preference processing.
+
 ## [0.6.0] - 2026-08-20
 
 ### Changed

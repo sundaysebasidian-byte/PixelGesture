@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Verified Android releases for Pixel Gesture.">
+  <title>Changelog · Pixel Gesture</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#overview"><span lang="en">Skip to content</span><span lang="zh-CN">跳到正文</span></a>
+<header>
+  <div class="bar">
+    <a class="brand" href="#overview"><img src="icon.svg" width="27" height="27" alt="">Pixel Gesture</a>
+    <div class="actions">
+      <button type="button" id="language" aria-label="切换至简体中文" hidden>简中</button>
+      <button type="button" id="theme" aria-label="Switch theme" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path class="moon" d="M20.5 15.5A9 9 0 0 1 8.5 3.6a9 9 0 1 0 12 11.9Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2"/></g></svg></button>
+      <a class="repo" href="https://github.com/sundaysebasidian-byte/PixelGesture" aria-label="GitHub"><span class="repo-label">GitHub</span><svg class="repo-arrow" aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 12 12 4m-6 0h6v6"/></svg><svg class="repo-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></svg></a>
+    </div>
+  </div>
+  <div class="platform"><span>Android</span></div>
+</header>
+<div class="layout">
+  <main>
+    <div class="trail"><span>Pixel Gesture</span><span aria-hidden="true">›</span><span lang="en">Changelog</span><span lang="zh-CN">更新记录</span></div>
+    <h1 id="overview" tabindex="-1"><span lang="en">Changelog</span><span lang="zh-CN">更新记录</span></h1>
+    <p class="intro"><span lang="en">What’s new in Pixel Gesture for Android.</span><span lang="zh-CN">Pixel Gesture 安卓版的正式发布记录。</span></p>
+    <details class="mobile-contents"><summary><span lang="en">On this page</span><span lang="zh-CN">本页目录</span></summary>
+      <nav aria-label="Versions"><a href="#overview"><span lang="en">Overview</span><span lang="zh-CN">概览</span></a><ul><li><a href="#v0-6-0">v0.6.0</a></li></ul></nav>
+    </details>
+    <section class="versions" aria-label="Android">
+      <article id="v0-6-0" tabindex="-1" class="release">
+        <div class="stamp"><h2>v0.6.0</h2><time datetime="2026-08-20">2026.08.20</time></div>
+        <div class="card">
+          <h3><span lang="en">First public Android release</span><span lang="zh-CN">首个公开安卓版本</span></h3>
+          <a class="download" href="https://github.com/sundaysebasidian-byte/PixelGesture/releases/download/v0.6.0/Pixel-Gesture-0.6.0.apk"><span lang="en">Download APK</span><span lang="zh-CN">下载 APK</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v10m-4-4 4 4 4-4"/></svg></a>
+          <h4><span lang="en">Improvements</span><span lang="zh-CN">改进</span></h4>
+          <ul class="notes">
+            <li><span lang="en">Moved installed-app discovery off the main thread.</span><span lang="zh-CN">已安装应用移到后台查询，打开设置不必等待扫描。</span></li>
+            <li><span lang="en">Lowered shake sensor sampling and reduced APK size with release shrinking.</span><span lang="zh-CN">降低摇一摇采样频率，并精简发布包体积。</span></li>
+            <li><span lang="en">Added bilingual project documentation and automated build checks.</span><span lang="zh-CN">补齐中英文项目文档及自动构建检查。</span></li>
+          </ul>
+          <h4><span lang="en">Fixes</span><span lang="zh-CN">修复</span></h4>
+          <ul class="notes">
+            <li><span lang="en">Gesture timing no longer depends on wall-clock changes.</span><span lang="zh-CN">系统时间变化不再影响手势计时。</span></li>
+          </ul>
+        </div>
+      </article>
+    </section>
+  </main>
+  <aside class="rail">
+    <h2><span lang="en">On this page</span><span lang="zh-CN">本页目录</span></h2>
+    <nav aria-label="Versions"><a href="#overview" aria-current="location"><span lang="en">Overview</span><span lang="zh-CN">概览</span></a><ul><li><a href="#v0-6-0">v0.6.0</a></li></ul></nav>
+  </aside>
+</div>
+</body>
+</html>

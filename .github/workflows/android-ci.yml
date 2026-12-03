@@ -30,9 +30,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install required Android SDK packages
-        run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
+        with:
+          packages: "platform-tools platforms;android-33 build-tools;33.0.2"
 
       - name: Set up and validate Gradle
         uses: gradle/actions/setup-gradle@v4
