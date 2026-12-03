@@ -29,9 +29,29 @@
     <h1 id="overview" tabindex="-1"><span lang="en">Changelog</span><span lang="zh-CN">更新记录</span></h1>
     <p class="intro"><span lang="en">What’s new in Pixel Gesture for Android.</span><span lang="zh-CN">Pixel Gesture 安卓版的正式发布记录。</span></p>
     <details class="mobile-contents"><summary><span lang="en">On this page</span><span lang="zh-CN">本页目录</span></summary>
-      <nav aria-label="Versions"><a href="#overview"><span lang="en">Overview</span><span lang="zh-CN">概览</span></a><ul><li><a href="#v0-6-0">v0.6.0</a></li></ul></nav>
+      <nav aria-label="Versions"><a href="#overview"><span lang="en">Overview</span><span lang="zh-CN">概览</span></a><ul><li><a href="#v0-7-0">v0.7.0</a></li><li><a href="#v0-6-0">v0.6.0</a></li></ul></nav>
     </details>
     <section class="versions" aria-label="Android">
+      <article id="v0-7-0" tabindex="-1" class="release">
+        <div class="stamp"><h2>v0.7.0</h2><time datetime="2026-12-03">2026.12.03</time></div>
+        <div class="card">
+          <h3><span lang="en">Pixel Gesture Next</span><span lang="zh-CN">Pixel Gesture Next</span></h3>
+          <a class="download" href="https://github.com/sundaysebasidian-byte/PixelGesture/releases/download/v0.7.0/Pixel-Gesture-0.7.0.apk"><span lang="en">Download APK</span><span lang="zh-CN">下载 APK</span><svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M8 2v10m-4-4 4 4 4-4"/></svg></a>
+          <p><span lang="en">Installs alongside 0.6.0 without changing its data. Turn off the old Pixel Gesture accessibility service before enabling Next; set up your gestures again.</span><span lang="zh-CN">可与 0.6.0 并存，不改旧数据。开启 Next 前，请在 Android 无障碍设置里停用旧版 Pixel Gesture 服务，再重新配置手势。</span></p>
+          <h4><span lang="en">Improvements</span><span lang="zh-CN">改进</span></h4>
+          <ul class="notes">
+            <li><span lang="en">App selection and search load on demand, reducing work when opening Settings.</span><span lang="zh-CN">应用选择与搜索按需加载，减少打开设置时的等待。</span></li>
+            <li><span lang="en">Settings now follow a more consistent layout with light/dark themes and Chinese/English options.</span><span lang="zh-CN">统一设置页层级，支持浅色、深色和中英文。</span></li>
+            <li><span lang="en">Optional update checks verify the APK checksum and signer before asking Android to install.</span><span lang="zh-CN">可选的更新检查会先核对安装包校验和及签名，再由 Android 确认安装。</span></li>
+          </ul>
+          <h4><span lang="en">Fixes</span><span lang="zh-CN">修复</span></h4>
+          <ul class="notes">
+            <li><span lang="en">Edge gestures no longer fire after cancellation or repeat after the same input.</span><span lang="zh-CN">修复边缘手势取消后仍触发、同一动作重复执行的问题。</span></li>
+            <li><span lang="en">Hardware buttons and shake gestures handle interruptions and state changes more consistently.</span><span lang="zh-CN">修复实体键和摇一摇在中断、状态切换时出现的误触发。</span></li>
+            <li><span lang="en">Cancelling settings edits no longer commits unwanted changes.</span><span lang="zh-CN">取消编辑设置时不再误存更改。</span></li>
+          </ul>
+        </div>
+      </article>
       <article id="v0-6-0" tabindex="-1" class="release">
         <div class="stamp"><h2>v0.6.0</h2><time datetime="2026-08-20">2026.08.20</time></div>
         <div class="card">
@@ -53,7 +73,7 @@
   </main>
   <aside class="rail">
     <h2><span lang="en">On this page</span><span lang="zh-CN">本页目录</span></h2>
-    <nav aria-label="Versions"><a href="#overview" aria-current="location"><span lang="en">Overview</span><span lang="zh-CN">概览</span></a><ul><li><a href="#v0-6-0">v0.6.0</a></li></ul></nav>
+    <nav aria-label="Versions"><a href="#overview" aria-current="location"><span lang="en">Overview</span><span lang="zh-CN">概览</span></a><ul><li><a href="#v0-7-0">v0.7.0</a></li><li><a href="#v0-6-0">v0.6.0</a></li></ul></nav>
   </aside>
 </div>
 </body>
