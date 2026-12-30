@@ -38,7 +38,7 @@
     <string name="practice_top_right">右上角</string>
     <string name="practice_choose_zone">练习区域</string>
     <string name="practice_zone">区域：%1$s</string>
-    <string name="practice_active_count">该区域已配置 %1$d 个快捷手势</string>
+    <string name="practice_active_count">已配置快捷手势：%1$d</string>
     <string name="practice_no_binding">该区域没有启用的快捷手势。请选择其他区域或先配置手势。</string>
     <string name="practice_pad_description">本地手势练习区。在高亮线附近开始，在区域内滑动或轻触。</string>
     <string name="practice_waiting">试试已启用的手势</string>

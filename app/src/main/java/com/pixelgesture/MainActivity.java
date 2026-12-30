@@ -360,6 +360,8 @@ public class MainActivity extends Activity {
         content.addView(count, marginParams(-1, -2, 0, 8, 0, 8));
         TextView result = text(getString(R.string.practice_waiting), 15, text);
         result.setTypeface(medium);
+        // Reserve the normal wrapped result height: repeated gestures must not recenter the touch pad.
+        result.setMinLines(3);
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         GesturePracticePad pad = new GesturePracticePad(this, prefs, (key, storedAction) -> {
             if (key == null) { result.setText(R.string.practice_waiting); return; }

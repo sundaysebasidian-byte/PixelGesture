@@ -38,7 +38,7 @@
     <string name="practice_top_right">Top-right corner</string>
     <string name="practice_choose_zone">Practice zone</string>
     <string name="practice_zone">Zone: %1$s</string>
-    <string name="practice_active_count">%1$d configured shortcuts for this zone</string>
+    <string name="practice_active_count">Configured shortcuts: %1$d</string>
     <string name="practice_no_binding">No active shortcuts in this zone. Choose another zone or configure a gesture first.</string>
     <string name="practice_pad_description">Local gesture practice area. Begin near the highlighted line and move or tap inside the area.</string>
     <string name="practice_waiting">Try an enabled gesture</string>
