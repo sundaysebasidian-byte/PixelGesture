@@ -1,0 +1,18 @@
+{
+  "archive": "https://dl.google.com/android/repository/sys-img/android/x86_64-36_r02.zip",
+  "availability": "official metadata actual; archive not downloaded; no KVM or Android guest launched",
+  "bytes": 844217077,
+  "emulator": {
+    "bytes": 350068887,
+    "linux_archive": "emulator-linux_x64-16970787.zip",
+    "repository": "https://dl.google.com/android/repository/repository2-1.xml",
+    "revision": "37.3.10",
+    "sha1": "5f7314368fc6c05c937f6991bb4106214dc389e7"
+  },
+  "min_emulator_revision": "35.4.9",
+  "official_sha1": "829c076e8ff448a336097ae25a355b495ba36e2c",
+  "package": "system-images;android-36;default;x86_64",
+  "repository": "https://dl.google.com/android/repository/sys-img/android/sys-img2-1.xml",
+  "revision": 2,
+  "schema": "pixelgesture-native-image-inert-v1"
+}
