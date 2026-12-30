@@ -48,4 +48,14 @@ public class HardwareShakeTest {
     @Test public void typicalStationaryTraceHasNoFalseTriggers() {
         for(int i=0;i<4000;i++) assertFalse(sample(i*60, (i%5)*.18f,(i%7)*.12f,9.8f+(i%3)*.13f));
     }
+    @Test public void rebindingRejectsBufferedSamplesBeforeNewOwnerBoundary() {
+        sample(1000,0,0,10); sample(1060,16,0,10);
+        shake.resetAt(1120_000000L);
+        assertFalse(shake.sample(1080_000000L,1125_000000L,0,0,10));
+        assertFalse(shake.sample(1090_000000L,1125_000000L,20,0,10));
+        assertFalse(shake.sample(1120_000000L,1125_000000L,-20,0,10));
+        assertFalse(sample(1160,-20,0,10));
+        shake.resetAt(1200_000000L);
+        assertFalse(sample(1200,0,0,10));assertFalse(sample(1260,16,0,10));assertTrue(sample(1320,-16,0,10));
+    }
 }

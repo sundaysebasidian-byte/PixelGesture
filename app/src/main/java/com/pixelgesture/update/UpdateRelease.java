@@ -1,6 +1,11 @@
 package com.pixelgesture.update;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.net.URL;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -18,7 +23,23 @@ final class UpdateRelease {
         this.sha256 = sha256;
     }
 
+    private static final Set<String> FIELDS = new HashSet<>(Arrays.asList(
+            "schema", "package", "version", "versionCode", "size", "sha256"));
+
+    static UpdateRelease parseManifest(byte[] bytes, String expectedPackage) throws IOException {
+        if (bytes.length == 0 || bytes.length > 4096) throw new IOException("Invalid manifest size");
+        Properties p = new Properties() {
+            @Override public synchronized Object put(Object key, Object value) {
+                if (containsKey(key)) throw new IllegalArgumentException("Duplicate manifest field");
+                return super.put(key, value);
+            }
+        };
+        p.load(new ByteArrayInputStream(bytes));
+        return parse(p, expectedPackage);
+    }
+
     static UpdateRelease parse(Properties p, String expectedPackage) {
+        if (!p.keySet().equals(FIELDS)) throw new IllegalArgumentException("Unknown or missing manifest field");
         String version = p.getProperty("version", "");
         String code = p.getProperty("versionCode", "");
         String size = p.getProperty("size", "");
@@ -36,6 +57,11 @@ final class UpdateRelease {
             throw new IllegalArgumentException("Update exceeds limits");
         }
         return new UpdateRelease(version, parsedCode, parsedSize, digest.toLowerCase(Locale.ROOT));
+    }
+
+    boolean sameIdentity(UpdateRelease other) {
+        return other != null && versionCode == other.versionCode && size == other.size
+                && version.equals(other.version) && sha256.equals(other.sha256);
     }
 
     boolean newerThan(long installed) {

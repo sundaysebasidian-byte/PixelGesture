@@ -46,3 +46,16 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Collect exact unsigned release intake
+        if: github.repository_id == '1340725880' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == 1340725880))
+        run: python3 tools/release-intake.py --root "$GITHUB_WORKSPACE" --sdk "$ANDROID_HOME" --out "$RUNNER_TEMP/pixelgesture-unsigned-intake"
+
+      - name: Upload exact unsigned intake
+        if: github.repository_id == '1340725880' && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == 1340725880))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pixelgesture-unsigned-intake-${{ github.sha }}
+          path: ${{ runner.temp }}/pixelgesture-unsigned-intake
+          if-no-files-found: error
+          retention-days: 7

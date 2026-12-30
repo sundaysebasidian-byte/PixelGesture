@@ -44,8 +44,12 @@ final class TouchGesture {
     }
 
     void down(float x, float y, long at) {
+        if (at < 0 || !finite(x, y) || (active && at < downAt) || (count != 0 && at < lastUp)) {
+            cancel(); // Stale/malformed delivery never completes a pending action.
+            return;
+        }
         if (active) cancel(); // A replacement DOWN without UP never completes the old gesture.
-        if (count != 0 && (at < lastUp || at - lastUp > betweenMs
+        if (count != 0 && (at - lastUp > betweenMs
                 || outside(x-firstX, y-firstY, clusterSlop))) {
             finishDouble();
         } else if (doubleArmed) {
@@ -63,7 +67,9 @@ final class TouchGesture {
     }
 
     void sample(float x, float y) {
-        if (!active || moved || held) return;
+        if (!active) return;
+        if (!finite(x, y)) { cancel(); return; }
+        if (moved || held) return;
         if (outside(x-downX, y-downY, slop)) {
             moved = true; // Never turn an out-and-back drag into a tap or hold.
             disarmHold();
@@ -73,8 +79,9 @@ final class TouchGesture {
 
     void up(float x, float y, long at) {
         if (!active) return;
-        if (at < downAt) { cancel(); return; }
+        if (at < downAt || !finite(x, y)) { cancel(); return; }
         sample(x, y);
+        if (!active) return;
         if (!moved && !held && at - downAt >= holdMs) onHold();
         disarmHold();
         active = false;
@@ -135,6 +142,10 @@ final class TouchGesture {
                 if (!emit(KEYS[side][dx < 0 ? 1 : 2]) && ax == ay && -dy >= minSwipe) emit(AppConfig.BOTTOM_UP);
             } else if (-dy >= minSwipe) emit(AppConfig.BOTTOM_UP);
         } else if (dy >= minSwipe && ay >= ax) emit(KEYS[side][0]);
+    }
+
+    private static boolean finite(float x, float y) {
+        return Float.isFinite(x) && Float.isFinite(y);
     }
 
     private static boolean outside(float x, float y, int radius) {

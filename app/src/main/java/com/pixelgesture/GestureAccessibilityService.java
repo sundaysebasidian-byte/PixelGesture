@@ -28,7 +28,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
@@ -38,6 +37,7 @@ import android.widget.Toast;
 /** Global gesture engine. It uses a narrow accessibility overlay instead of reading app content. */
 public class GestureAccessibilityService extends AccessibilityService implements SensorEventListener {
 
+    private final ServiceConnectionState.Owner connectionOwner = new ServiceConnectionState.Owner();
     private android.content.SharedPreferences prefs;
     private WindowManager windowManager;
     private final EdgeGestureView[] overlays = new EdgeGestureView[TouchGesture.KEYS.length];
@@ -77,12 +77,14 @@ public class GestureAccessibilityService extends AccessibilityService implements
     private final Runnable keyTick = new Runnable() {
         @Override public void run() {
             nextKeyTick = HardwareKeys.NEVER;
+            if (!ServiceConnectionState.GLOBAL.owns(connectionOwner)) return;
             keys.tick(SystemClock.uptimeMillis());
             scheduleKeyTick();
             if (volumeMask == 0) updateKeyFilter();
         }
     };
     private android.content.SharedPreferences.OnSharedPreferenceChangeListener preferenceListener;
+    private final Runnable presetCommitted = this::onPresetCommitted;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -92,42 +94,54 @@ public class GestureAccessibilityService extends AccessibilityService implements
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        // Android can reconnect an existing service instance.
-        if (prefs != null && preferenceListener != null) prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
-        stopShakeSensor();
-        keys.clear();
-        scheduleKeyTick();
-        prefs = getSharedPreferences(AppConfig.PREFS, MODE_PRIVATE);
-        AppConfig.ensureDefaults(prefs);
-        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        preferenceListener = (sharedPreferences, key) -> onPreferenceChanged(key);
-        prefs.registerOnSharedPreferenceChangeListener(preferenceListener);
-        sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        accelerometer = null;
-        AccessibilityServiceInfo info = getServiceInfo();
-        filterRequested = info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
-        refreshVolumeBindings();
+        // A reconnect must tear down the previous window/token/sensor ownership first.
+        releaseRuntime();
+        if (!ServiceConnectionState.GLOBAL.connecting(connectionOwner, this::releaseRuntime)) return;
+        try {
+            prefs = getSharedPreferences(AppConfig.PREFS, MODE_PRIVATE);
+            AppConfig.ensureDefaults(prefs);
+            windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+            preferenceListener = (sharedPreferences, key) -> onPreferenceChanged(key);
+            prefs.registerOnSharedPreferenceChangeListener(preferenceListener);
+            PresetBatch.GLOBAL.addListener(presetCommitted);
+            sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            accelerometer = null;
+            AccessibilityServiceInfo info = getServiceInfo();
+            filterRequested = info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0;
+            refreshVolumeBindings();
 
-        refreshOverlays(true);
-        updateShakeSensor();
+            refreshOverlays(true);
+            updateShakeSensor();
+            ServiceConnectionState.GLOBAL.connected(connectionOwner);
+        } catch (RuntimeException | Error failure) {
+            try { releaseRuntime(); } catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+            throw failure;
+        }
     }
 
     private void onPreferenceChanged(String key) {
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner) || prefs == null || PresetBatch.GLOBAL.active()) return;
         if (key == null || AppConfig.MASTER_ENABLED.equals(key)) {
             refreshVolumeBindings();
             refreshOverlays(false);
+            shake.resetAt(SystemClock.elapsedRealtimeNanos());
             updateShakeSensor();
             if (!prefs.getBoolean(AppConfig.MASTER_ENABLED, true)) onInterrupt();
             return;
         }
-        if (AppConfig.EDGE_WIDTH.equals(key)) {
+        if (AppConfig.EDGE_WIDTH.equals(key) || AppConfig.TOUCH_SENSITIVITY.equals(key)
+                || AppConfig.TAP_TIMING.equals(key)) {
             refreshOverlays(true);
             return;
         }
         String gesture = AppConfig.gestureForPreferenceKey(key);
         if (gesture == null) {
-            if (key != null && key.endsWith("_app_package"))
-                cancelTouchBinding(key.substring(0, key.length() - "_app_package".length()));
+            if (key != null && key.endsWith("_app_package")) {
+                if (cancelTouchBinding(key.substring(0, key.length() - "_app_package".length())))
+                    refreshOverlays(false);
+                if (AppConfig.appPackageKey(AppConfig.SHAKE).equals(key))
+                    shake.resetAt(SystemClock.elapsedRealtimeNanos());
+            }
             for (String name : AppConfig.HARDWARE_GESTURES) {
                 if (!AppConfig.SHAKE.equals(name) && AppConfig.appPackageKey(name).equals(key)) {
                     refreshVolumeBindings();
@@ -136,9 +150,22 @@ public class GestureAccessibilityService extends AccessibilityService implements
             }
             return;
         }
-        if (AppConfig.SHAKE.equals(gesture)) updateShakeSensor();
+        if (AppConfig.SHAKE.equals(gesture)) {
+            shake.resetAt(SystemClock.elapsedRealtimeNanos());
+            updateShakeSensor();
+        }
         else if (AppConfig.contains(AppConfig.HARDWARE_GESTURES, gesture)) refreshVolumeBindings();
         if (cancelTouchBinding(gesture)) refreshOverlays(false);
+    }
+
+    private void onPresetCommitted() {
+        if (prefs == null || !ServiceConnectionState.GLOBAL.owns(connectionOwner)) return;
+        // One refresh sees the complete imported configuration. No old in-flight
+        // touch, volume or shake sequence may act on a newly imported binding.
+        shake.resetAt(SystemClock.elapsedRealtimeNanos());
+        refreshVolumeBindings();
+        refreshOverlays(true);
+        updateShakeSensor();
     }
 
     // Do not execute a gesture begun against an old target after the user rebinds it.
@@ -153,7 +180,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
     }
 
     private void refreshOverlays(boolean invalidateTouches) {
-        if (windowManager == null || prefs == null) return;
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner) || windowManager == null || prefs == null) return;
         if (!prefs.getBoolean(AppConfig.MASTER_ENABLED, true)) { removeAllOverlays(); return; }
         int[] masks = new int[overlays.length];
         int enabled = 0;
@@ -181,6 +208,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
     }
 
     private void syncOverlay(int side, TouchLayout.Box b, int mask, boolean invalidateTouches) {
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner) || windowManager == null) return;
         EdgeGestureView view = overlays[side];
         if (b == null) { removeOverlay(side); return; }
         if (view != null) {
@@ -215,25 +243,41 @@ public class GestureAccessibilityService extends AccessibilityService implements
         }
     }
 
-    private void removeOverlay(int side) {
+    private void removeOverlay(int side) { removeOverlay(side, false); }
+
+    private void removeOverlay(int side, boolean immediate) {
         EdgeGestureView view = overlays[side];
         if (view == null) return;
-        view.cancelTouch(); // Removal can be asynchronous; no action after pause.
-        overlays[side] = null;
-        try { windowManager.removeView(view); } catch (IllegalArgumentException ignored) { }
+        overlays[side] = null; // Revoke this view before any delayed callback.
+        view.cancelTouch();
+        if (immediate) view.setVisibility(View.GONE);
+        if (windowManager != null) {
+            try {
+                // On service supersession/unbind, synchronously remove the old window,
+                // rather than leaving its transparent input strip until a later frame.
+                if (immediate) windowManager.removeViewImmediate(view);
+                else windowManager.removeView(view);
+            } catch (IllegalArgumentException | IllegalStateException | WindowManager.InvalidDisplayException ignored) { }
+        }
+    }
+
+    private boolean acceptsTouch(int side, EdgeGestureView view) {
+        return ServiceConnectionState.GLOBAL.canCapture(connectionOwner, overlays[side] == view,
+                prefs != null && prefs.getBoolean(AppConfig.MASTER_ENABLED, true));
     }
 
     private void cancelOverlayTouches() {
         for (EdgeGestureView view : overlays) if (view != null) view.cancelTouch();
     }
 
-    private void removeAllOverlays() {
-        for (int i = 0; i < overlays.length; i++) removeOverlay(i);
+    private void removeAllOverlays() { removeAllOverlays(false); }
+
+    private void removeAllOverlays(boolean immediate) {
+        for (int i = 0; i < overlays.length; i++) removeOverlay(i, immediate);
     }
 
     private boolean isEnabled(String key) {
-        return prefs.getBoolean(AppConfig.enabledKey(key), false)
-                && !AppConfig.NONE.equals(prefs.getString(key, AppConfig.NONE));
+        return prefs != null && AppConfig.bindingActive(prefs, key);
     }
 
     private boolean anyEnabled(String... keys) {
@@ -244,26 +288,26 @@ public class GestureAccessibilityService extends AccessibilityService implements
     }
 
     private void updateShakeSensor() {
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner) || prefs == null) return;
         boolean wanted = prefs.getBoolean(AppConfig.MASTER_ENABLED, true) && isEnabled(AppConfig.SHAKE);
         if (!wanted) { stopShakeSensor(); return; }
         if (sensorManager == null || shakeRegistered) return;
         if (accelerometer == null) accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, false);
         if (accelerometer == null) return;
-        shake.reset();
+        shake.resetAt(SystemClock.elapsedRealtimeNanos());
         shakeRegistered = sensorManager.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI);
     }
 
     private void stopShakeSensor() {
         if (sensorManager != null && shakeRegistered) sensorManager.unregisterListener(this);
         shakeRegistered = false;
-        shake.reset();
+        shake.resetAt(SystemClock.elapsedRealtimeNanos());
     }
 
     public void triggerGesture(String key) {
-        if (prefs == null || !prefs.getBoolean(AppConfig.MASTER_ENABLED, true)
-                || !prefs.getBoolean(AppConfig.enabledKey(key), false)) return;
-        String action = prefs.getString(key, AppConfig.NONE);
-        if (action != null && !AppConfig.NONE.equals(action)) performAction(key, action);
+        if (!ServiceConnectionState.GLOBAL.owns(connectionOwner) || prefs == null
+                || !prefs.getBoolean(AppConfig.MASTER_ENABLED, true) || !isEnabled(key)) return;
+        performAction(key, prefs.getString(key, AppConfig.NONE));
     }
 
     private void performAction(String gestureKey, String action) {
@@ -364,6 +408,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
     }
 
     private void refreshVolumeBindings() {
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner) || prefs == null) return;
         int bits = 0;
         if (prefs.getBoolean(AppConfig.MASTER_ENABLED, true)) {
             if (isEnabled(AppConfig.VOLUME_CHORD)) bits |= HardwareKeys.CHORD;
@@ -379,6 +424,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
     }
 
     private void updateKeyFilter() {
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner)) return;
         // If paused mid-press, consume the matching UP before giving the stream back.
         boolean wanted = volumeMask != 0 || keys.hasHeld();
         if (filterRequested == wanted) return;
@@ -400,6 +446,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
 
     @Override
     public boolean onKeyEvent(KeyEvent event) {
+        if (!ServiceConnectionState.GLOBAL.owns(connectionOwner)) return false;
         int code = event.getKeyCode();
         if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         int action = event.getAction();
@@ -422,12 +469,13 @@ public class GestureAccessibilityService extends AccessibilityService implements
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        refreshOverlays(true);
+        if (ServiceConnectionState.GLOBAL.current(connectionOwner)) refreshOverlays(true);
     }
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (shakeRegistered && event.sensor == accelerometer && shake.sample(event.timestamp,
+        if (ServiceConnectionState.GLOBAL.owns(connectionOwner) && shakeRegistered
+                && event.sensor == accelerometer && shake.sample(event.timestamp,
                 SystemClock.elapsedRealtimeNanos(), event.values[0], event.values[1], event.values[2])) {
             triggerGesture(AppConfig.SHAKE);
         }
@@ -440,24 +488,56 @@ public class GestureAccessibilityService extends AccessibilityService implements
 
     @Override
     public void onInterrupt() {
+        if (!ServiceConnectionState.GLOBAL.current(connectionOwner)) return;
         cancelOverlayTouches();
         keys.configure(volumeMask, SystemClock.uptimeMillis());
         scheduleKeyTick();
-        shake.reset();
+        shake.resetAt(SystemClock.elapsedRealtimeNanos());
+    }
+
+    private void releaseRuntime() {
+        try {
+            ServiceConnectionState.GLOBAL.disconnected(connectionOwner);
+        } finally {
+            PresetBatch.GLOBAL.removeListener(presetCommitted);
+            try {
+                removeAllOverlays(true);
+            } finally {
+                try {
+                    if (prefs != null && preferenceListener != null)
+                        prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
+                } finally {
+                    preferenceListener = null;
+                    try { stopShakeSensor(); }
+                    finally {
+                        keys.clear();
+                        volumeMask = 0;
+                        scheduleKeyTick();
+                        prefs = null;
+                        windowManager = null;
+                        sensorManager = null;
+                        accelerometer = null;
+                    }
+                }
+            }
+        }
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        releaseRuntime();
+        return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        if (prefs != null && preferenceListener != null) prefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
-        stopShakeSensor();
-        keys.clear();
-        scheduleKeyTick();
-        removeAllOverlays();
-        super.onDestroy();
+        try { releaseRuntime(); }
+        finally { super.onDestroy(); }
     }
 
     static final class EdgeGestureView extends View implements TouchGesture.Output {
         private final GestureAccessibilityService service;
+        private final int side;
         private final TouchGesture gesture;
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Runnable holdTimeout;
@@ -466,6 +546,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
         EdgeGestureView(GestureAccessibilityService service, int side) {
             super(service);
             this.service = service;
+            this.side = side;
             gesture = new TouchGesture(side, this);
             holdTimeout = gesture::onHold;
             doubleTimeout = gesture::onDoubleTimeout;
@@ -474,36 +555,21 @@ public class GestureAccessibilityService extends AccessibilityService implements
         }
 
         void configure(int mask) {
-            ViewConfiguration system = ViewConfiguration.get(getContext());
-            gesture.configure(system.getScaledTouchSlop(), system.getScaledDoubleTapSlop(),
-                    Math.round(56 * getResources().getDisplayMetrics().density),
-                    ViewConfiguration.getLongPressTimeout(), ViewConfiguration.getDoubleTapTimeout(), mask);
+            TouchInput.configure(gesture, getContext(), service.prefs, mask);
         }
 
         void cancelTouch() { gesture.cancel(); }
-        @Override public void fire(String key) { service.triggerGesture(key); }
+        @Override public void fire(String key) {
+            if (service.acceptsTouch(side, this)) service.triggerGesture(key);
+        }
         @Override public void scheduleHold(long at) { handler.postAtTime(holdTimeout, at); }
         @Override public void cancelHold() { handler.removeCallbacks(holdTimeout); }
         @Override public void scheduleDouble(long at) { handler.postAtTime(doubleTimeout, at); }
         @Override public void cancelDouble() { handler.removeCallbacks(doubleTimeout); }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
-            int action = event.getActionMasked();
-            if (event.getPointerCount() != 1 || action == MotionEvent.ACTION_CANCEL
-                    || (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0
-                    || (event.getButtonState() & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_TERTIARY)) != 0) {
-                gesture.cancel();
-                return true;
-            }
-            if (action == MotionEvent.ACTION_DOWN) {
-                gesture.down(event.getX(), event.getY(), event.getEventTime());
-            } else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
-                // Android can batch move samples; a trip out and back still cancels a stationary hold/tap.
-                for (int i = 0; i < event.getHistorySize(); i++)
-                    gesture.sample(event.getHistoricalX(i), event.getHistoricalY(i));
-                if (action == MotionEvent.ACTION_MOVE) gesture.sample(event.getX(), event.getY());
-                else gesture.up(event.getX(), event.getY(), event.getEventTime());
-            }
+            if (!service.acceptsTouch(side, this)) { gesture.cancel(); return false; }
+            TouchInput.dispatch(gesture, event);
             return true;
         }
 

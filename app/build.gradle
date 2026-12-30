@@ -11,8 +11,8 @@ android {
         applicationId "com.pixelgesture.next"
         minSdk 30
         targetSdk 33
-        versionCode 8
-        def releaseVersion = "0.7.0"
+        versionCode 9
+        def releaseVersion = "0.7.1"
         versionName releaseVersion
         resValue "string", "pg_version_name", releaseVersion
     }

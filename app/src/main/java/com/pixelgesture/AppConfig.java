@@ -12,6 +12,8 @@ public final class AppConfig {
     public static final String PREFS = "pixel_gesture_preferences";
     public static final String EDGE_WIDTH = "edge_width";
     public static final String HAPTIC = "haptic_enabled";
+    public static final String TOUCH_SENSITIVITY = "touch_sensitivity";
+    public static final String TAP_TIMING = "tap_timing";
     public static final String MASTER_ENABLED = "master_enabled";
     public static final String LANGUAGE = "language";
     public static final String LANGUAGE_ENGLISH = "en";
@@ -179,6 +181,25 @@ public final class AppConfig {
         return gestureByPref.get(preferenceKey);
     }
 
+    private static final java.util.regex.Pattern PACKAGE_NAME = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
+
+    static boolean validPackage(String name) {
+        return name != null && name.length() <= 255
+                && PACKAGE_NAME.matcher(name).matches();
+    }
+
+    /** An unbound or malformed binding must not own an otherwise transparent input strip. */
+    static boolean bindingActive(boolean enabled, String action, String target) {
+        return enabled && contains(ACTION_KEYS, action) && !NONE.equals(action)
+                && (!OPEN_APP.equals(action) || validPackage(target));
+    }
+
+    static boolean bindingActive(SharedPreferences prefs, String gesture) {
+        if (!prefs.getBoolean(enabledKey(gesture), false)) return false;
+        String action = prefs.getString(gesture, NONE);
+        return bindingActive(true, action, OPEN_APP.equals(action) ? prefs.getString(appPackageKey(gesture), "") : "");
+    }
+
     public static void ensureDefaults(SharedPreferences prefs) {
         SharedPreferences.Editor editor = null;
         for (String gesture : ALL_GESTURES) {
@@ -196,6 +217,16 @@ public final class AppConfig {
         if (!prefs.contains(EDGE_WIDTH) || width < 12 || width > 40) {
             if (editor == null) editor = prefs.edit();
             editor.putInt(EDGE_WIDTH, Math.max(12, Math.min(40, width)));
+        }
+        String sensitivity = prefs.getString(TOUCH_SENSITIVITY, TouchProfile.STANDARD);
+        if (!prefs.contains(TOUCH_SENSITIVITY) || !TouchProfile.validSensitivity(sensitivity)) {
+            if (editor == null) editor = prefs.edit();
+            editor.putString(TOUCH_SENSITIVITY, TouchProfile.STANDARD);
+        }
+        String timing = prefs.getString(TAP_TIMING, TouchProfile.SYSTEM);
+        if (!prefs.contains(TAP_TIMING) || !TouchProfile.validTiming(timing)) {
+            if (editor == null) editor = prefs.edit();
+            editor.putString(TAP_TIMING, TouchProfile.SYSTEM);
         }
         if (!prefs.contains(HAPTIC)) {
             if (editor == null) editor = prefs.edit();
@@ -241,6 +272,8 @@ public final class AppConfig {
         }
         editor.putInt(EDGE_WIDTH, 18);
         editor.putBoolean(HAPTIC, true);
+        editor.putString(TOUCH_SENSITIVITY, TouchProfile.STANDARD);
+        editor.putString(TAP_TIMING, TouchProfile.SYSTEM);
         editor.putBoolean(MASTER_ENABLED, true);
         editor.putInt(CONFIG_VERSION, CURRENT_CONFIG_VERSION);
         editor.apply();

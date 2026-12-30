@@ -4,13 +4,16 @@ package com.pixelgesture;
 final class HardwareShake {
     private static final long SECOND = 1_000_000_000L, MAX_GAP = SECOND / 2;
     private static final float THRESHOLD_SQUARED = 8.5f * 8.5f;
-    private long last = -1, first = -1, fired = -1;
+    private long last = -1, first = -1, fired = -1, notBefore = -1;
     private float gx, gy, gz, px, py, pz, bx, by, bz;
-    void reset() { last = first = fired = -1; }
+    void reset() { resetAt(-1); }
+
+    /** Input samples and this boundary both use elapsed-realtime nanoseconds. */
+    void resetAt(long stamp) { last = first = fired = -1; notBefore = stamp; }
 
     boolean sample(long stamp, long now, float x, float y, float z) {
         // A delayed batched packet from before suspend must not fire a shortcut on wake.
-        if (stamp < 0 || stamp <= last || now - stamp > MAX_GAP || stamp > now
+        if (stamp < 0 || stamp < notBefore || stamp <= last || now - stamp > MAX_GAP || stamp > now
                 || !Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return false;
         long dt = stamp - last;
         if (last < 0 || dt > MAX_GAP) {

@@ -5,32 +5,25 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.Properties;
 
 final class UpdateClient {
     private static final int MANIFEST_LIMIT = 4096;
-    private static final int MAX_REDIRECTS = 4;
     private static final String MANIFEST =
             "https://sundaysebasidian-byte.github.io/PixelGesture/update.properties";
 
     static UpdateRelease check(Context context) throws IOException {
         ByteArrayOutputStream manifest = new ByteArrayOutputStream();
-        copyFrom(MANIFEST, manifest, MANIFEST_LIMIT, null);
-        Properties p = new Properties();
-        p.load(new ByteArrayInputStream(manifest.toByteArray()));
-        return UpdateRelease.parse(p, context.getPackageName());
+        new UpdateTransfer().copy(MANIFEST, manifest, MANIFEST_LIMIT, null, UpdateTransfer.MANIFEST_MILLIS);
+        return UpdateRelease.parseManifest(manifest.toByteArray(), context.getPackageName());
     }
 
     static File download(Context context, UpdateRelease release, long installed)
@@ -43,12 +36,13 @@ final class UpdateClient {
             MessageDigest digest = sha256();
             long actualSize;
             try (OutputStream out = new FileOutputStream(temporary)) {
-                actualSize = copyFrom(release.downloadUrl(), out, release.size, digest);
+                actualSize = new UpdateTransfer().copy(release.downloadUrl(), out, release.size, digest, UpdateTransfer.APK_MILLIS);
             }
             if (actualSize != release.size || !hex(digest.digest()).equals(release.sha256)) {
                 throw new IOException("APK checksum mismatch");
             }
             verifyApk(context, temporary, release.versionCode);
+            if (Thread.currentThread().isInterrupted()) throw new IOException("Cancelled");
             File published = cachedApk(context, release);
             if (!temporary.renameTo(published)) throw new IOException("Cannot keep verified APK");
             return published;
@@ -71,6 +65,7 @@ final class UpdateClient {
         try (InputStream in = new java.io.FileInputStream(file)) {
             byte[] buffer = new byte[8192];
             for (int n; (n = in.read(buffer)) != -1;) {
+                if (Thread.currentThread().isInterrupted()) throw new IOException("Cancelled");
                 total += n;
                 if (total > release.size) throw new IOException("APK grew");
                 digest.update(buffer, 0, n);
@@ -105,46 +100,6 @@ final class UpdateClient {
         return a != null && b != null && a.length > 0 && a.length == b.length
                 && Arrays.asList(a).containsAll(Arrays.asList(b))
                 && Arrays.asList(b).containsAll(Arrays.asList(a));
-    }
-
-    private static long copyFrom(String initial, OutputStream out, long limit, MessageDigest digest)
-            throws IOException {
-        URL url = new URL(initial);
-        for (int hops = 0; hops <= MAX_REDIRECTS; hops++) {
-            if (!UpdateRelease.allowedOrigin(url)) throw new IOException("Invalid update origin");
-            HttpURLConnection request = (HttpURLConnection) url.openConnection();
-            request.setInstanceFollowRedirects(false);
-            request.setConnectTimeout(6000);
-            request.setReadTimeout(8000);
-            request.setRequestProperty("Accept-Encoding", "identity");
-            try {
-                int status = request.getResponseCode();
-                if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
-                    String location = request.getHeaderField("Location");
-                    if (location == null || location.isEmpty()) throw new IOException("Missing redirect");
-                    url = new URL(url, location);
-                    continue;
-                }
-                if (status != HttpURLConnection.HTTP_OK || request.getContentLengthLong() > limit) {
-                    throw new IOException("Update response rejected");
-                }
-                long count = 0;
-                byte[] buffer = new byte[8192];
-                try (InputStream body = request.getInputStream()) {
-                    for (int n; (n = body.read(buffer)) != -1;) {
-                        if (Thread.currentThread().isInterrupted()) throw new IOException("Cancelled");
-                        count += n;
-                        if (count > limit) throw new IOException("Update response too large");
-                        out.write(buffer, 0, n);
-                        if (digest != null) digest.update(buffer, 0, n);
-                    }
-                }
-                return count;
-            } finally {
-                request.disconnect();
-            }
-        }
-        throw new IOException("Too many update redirects");
     }
 
     private static MessageDigest sha256() {

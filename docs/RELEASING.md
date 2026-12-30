@@ -28,7 +28,7 @@ The production keystore must be backed up securely outside the repository. Losin
 - The manifest records package, version, Android version code, exact byte size
   and SHA-256. The app independently checks the APK package, version and installed
   signing identity before giving the APK to Android's normal package installer.
-- Automatic checking is opt-in, checks only when the settings app opens, and
+- Automatic checking is opt-in, checks only when the settings app opens or returns to the foreground, and
   never installs in the background. Leave installation under Android's user confirmation.
 - Verify public GitHub release asset, manifest and Pages URLs separately after
   deployment. A Pages update alone must never signal an unavailable or unsigned APK.
