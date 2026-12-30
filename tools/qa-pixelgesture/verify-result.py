@@ -1,0 +1,46 @@
+"""Read-only strict actual native receipt joins and all selected PNGs; no success on partial."""
+import binascii,hashlib,json,pathlib,struct,sys
+P=pathlib.Path(__file__).resolve().parent
+PHASES=["01-fresh-off","02-profile","03-export","04-import-preview","05-import-cancel","06-import-apply","07-malformed-rejects-and-recovery","08-connected-two-overlays","09-paused-no-overlay","10-resumed-two-overlays","11-disconnected-no-overlay","12-reconnected-two-overlays","13-restored-off"]
+PICKER=["start keeps existing binding","cancel does not modify action","first Open app choice does not replace Back before choosing a target","unmatched query shows recoverable empty state","cancelled first app choice preserves the previously working Back gesture","filtered row commits both action and exact target","re-selecting Back restores saved action","other gesture bindings preserved"]
+def need(v,m):
+    if not v:raise ValueError(m)
+def pin(p,nonempty=True):
+    need(p.is_file() and not p.is_symlink() and (1 if nonempty else 0)<=p.stat().st_size<=32*1024**2,"bounded regular evidence")
+    return {"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
+def png(b):
+    need(33<=len(b)<=8*1024**2 and b[:8]==b"\x89PNG\r\n\x1a\n","actual PNG signature/size")
+    i=8;seen=False;dim=None
+    while i+12<=len(b):
+        n=struct.unpack(">I",b[i:i+4])[0];kind=b[i+4:i+8];end=i+12+n
+        need(end<=len(b),"complete PNG chunk")
+        chunk=b[i+8:i+8+n];need(binascii.crc32(kind+chunk)==struct.unpack(">I",b[end-4:end])[0],"PNG CRC")
+        if i==8:
+            need(kind==b"IHDR" and n==13,"PNG first header");dim=struct.unpack(">II",chunk[:8]);need(all(0<x<=4096 for x in dim),"bounded actual dimensions")
+        if kind==b"IDAT" and n:seen=True
+        if kind==b"IEND":
+            need(seen and n==0 and end==len(b),"complete PNG pixel data");return list(dim)
+        i=end
+    raise ValueError("PNG lacks IEND")
+def verify(root):
+    read=lambda n:json.loads((root/n).read_bytes())
+    t=read("terminal.json");l=read("lifecycle/terminal.json");o=read("owner-record.json");g=read("neutral-pass.json");c=read("owned-emulator-cleanup.json");s=read("lifecycle/owner-preflight.json")
+    need(t["status"]=="PIXELGESTURE_V9_NATIVE_ACTUAL_PASS" and t["native"] is t["picker"] is t["cleanup"] is True and t["signed_upgrade"] is False,"all genuine terminal gates")
+    need(l["status"]=="NATIVE_FOCUSED_SMOKE_ACTUAL_PASS" and l["events"]==PHASES and l["official_debug_artifact"]==18208356003 and l["apk"]==t["debug_sha256"],"exact ordered 13 phases")
+    need(g["stock_settings_and_launcher"] and g["owner"]==o==s["record"] and t["boot"]==g["boot"]==s["boot"] and t["system_server"]==g["system_server"],"one owned boot/neutral/actual app guest")
+    lease=read("kvm-lease-restored.json");need(lease["restored"] is True and lease["beforeSHA"]==lease["afterSHA"],"exact original ACL restored")
+    need(c["group"]==o["pid"] and str(c["start_ticks"])==str(o["start_ticks"]) and not [x for x in c["remaining"] if x["state"]!="Z"],"actual exact owned process stopped")
+    need([x[5:] for x in (root/"picker-console.log").read_text().splitlines() if x.startswith("PASS ")]==PICKER,"all eight exact original picker checks")
+    imgs={}
+    for name in PHASES+["picker-final"]:
+        p=root/("picker-final.png" if name=="picker-final" else "lifecycle/"+name+".png")
+        imgs[name]=pin(p)|{"pixels":png(p.read_bytes())}
+    need(len({tuple(x["pixels"]) for x in imgs.values()})==1,"fixed orientation during actual phases")
+    for f in ("lifecycle/exported.pgpreset","lifecycle/secure-before.json","lifecycle/secure-final.json","picker/home.xml","picker/empty-search.xml","official-source-intake.json","installed-image-receipt.json","neutral-settings.txt","guest-readiness.txt","actual-debug-apk-inspection.json","actual-debug-apk-cert.log"):pin(root/f)
+    allraw={}
+    for p in root.rglob("*"):
+        if p.is_file() and p.name!="actual-native-verification.json":allraw[p.relative_to(root).as_posix()]=pin(p,False)
+    return {"schema":"pixelgesture-native-v9-actual-proof-v1","status":"FOCUSED_NATIVE_AND_PICKER_ACTUAL_PASS","producer":t["producer"],"debug_artifact":t["debug_artifact"],"debug_sha256":t["debug_sha256"],"phase_count":len(PHASES),"historical_picker_count":len(PICKER),"screenshots":imgs,"actual_receipt_members":allraw,"signed_upgrade":False,"hardware_android17":False}
+if __name__=="__main__":
+    root=pathlib.Path(sys.argv[1]);r=verify(root)
+    (root/"actual-native-verification.json").open("x").write(json.dumps(r,sort_keys=True,indent=2)+"\n");print(json.dumps({k:v for k,v in r.items() if k!="actual_receipt_members"},sort_keys=True))
