@@ -1,0 +1,71 @@
+name: PixelGesture exact ARM36 native and original signed upgrade
+on:
+  push:
+    branches:
+      - qa/pixelgesture-071-managed-arm36-v3-20261230
+permissions:
+  contents: read
+jobs:
+  one-exact-managed:
+    if: github.repository_id == 1340725880 && github.repository_owner_id == 292981763 && github.event_name == 'push' && github.run_attempt == 1 && github.ref == 'refs/heads/qa/pixelgesture-071-managed-arm36-v3-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Same-repo read of exact already-authorized PRIVATE draft requires contents:write.
+    # Token is provided only to the fixed GET intake step. No ref/release mutations.
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact immutable product and QA-only scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --parents -n1 "$GITHUB_SHA")" = "$GITHUB_SHA b2e0d551de1b95c08421cc65b67a24451936685e"
+          test "$(git rev-parse 'HEAD^1^{tree}')" = 49ced5d2ac70c14bd2fff60e243d90981be910d4
+          test -z "$(git status --porcelain)"
+          python3.12 - <<'PY2'
+          import subprocess
+          raw=subprocess.check_output(['git','diff','--name-only','-z','HEAD^','HEAD'])
+          names=raw.decode().strip('\x00').split('\x00')
+          assert len(names)==13 and all(n=='.github/workflows/pixelgesture-managed-arm36-v3.yml' or n.startswith('tools/pixelgesture-managed-native-v3/') for n in names)
+          PY2
+          cd tools/pixelgesture-managed-native-v3
+          echo 'd9ed450771d8d4c42b61d125839f124c57bfdd09f4b732316685a6e08c9fb63f  source-pins.sha256' | sha256sum -c -
+          sha256sum -c source-pins.sha256
+          python3.12 -B test-caller.py
+      - name: Exact original APK intake and disposable synthetic harness build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -B tools/pixelgesture-managed-native-v3/build-and-intake.py
+      - name: Isolated locked raw image validator
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+          curl --fail --silent --show-error --proto '=https' --max-time 120 -o "$p" 'https://files.pythonhosted.org/packages/e6/99/fdf65cc539e266ab93546c261bdf98411fe165c6e4e13f9dbf597097192b/pillow-13.0.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl'
+          test "$(stat -c %s "$p")" = 7144542
+          echo "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca  $p" | sha256sum -c -
+          python3.12 -m venv "$RUNNER_TEMP/pg-qa-venv"
+          "$RUNNER_TEMP/pg-qa-venv/bin/python" -m pip install --no-index --no-deps "$p"
+          "$RUNNER_TEMP/pg-qa-venv/bin/python" -c 'import PIL; assert PIL.__version__=="13.0.0"'
+      - name: One dedicated zero-billing original-signed ARM36 matrix and raw join
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/pg-qa-venv/bin/python" -B tools/pixelgesture-managed-native-v3/managed-matrix.py
+      - name: Preserve actual synthetic raw evidence only, never APKs or credentials
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pixelgesture-native-v3-actual-${{ github.sha }}
+          path: ${{ runner.temp }}/pixelgesture-native-v3-evidence
+          if-no-files-found: ignore
+          retention-days: 3
