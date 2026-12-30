@@ -1,0 +1,104 @@
+name: PixelGesture 0.7.1 owned Intel HVF native
+on:
+  push:
+    branches: [qa/pixelgesture-native-darwin-hvf-20261230]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pixelgesture-native-darwin-hvf-20261230
+  cancel-in-progress: false
+jobs:
+  native:
+    if: ${{ github.repository == 'sundaysebasidian-byte/PixelGesture' && github.repository_id == '1340725880' && github.repository_owner_id == '292981763' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact one-shot source and official v9 producer intake
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          test "$(uname -s)-$(uname -m)" = Darwin-x86_64
+          test "$RUNNER_ENVIRONMENT/$RUNNER_OS/$RUNNER_ARCH" = github-hosted/macOS/X64
+          python3 -c 'import sys; assert sys.version_info >= (3,11)'
+          python3 -B tools/qa-pixelgesture/source-intake.py
+          unset GH_READ_TOKEN
+          python3 -B tools/qa-pixelgesture/test-integrated.py
+          python3 -B tools/qa-pixelgesture/test-modern-image.py
+          python3 -B tools/qa-pixelgesture/test-ui-tree.py
+          python3 -B tools/qa-pixelgesture/test-darwin-owner.py
+          python3 -B tools/qa-pixelgesture/test-hvf-prior.py
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        timeout-minutes: 3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        timeout-minutes: 6
+        with:
+          packages: 'platform-tools build-tools;33.0.2 platforms;android-33'
+          cmdline-tools-version: '15859902'
+      - name: Exact official Darwin emulator and actual read-only Intel HVF preflight
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pixelgesture-native-results"
+          df -k "$RUNNER_TEMP" | tee "$p/host-disk.txt"
+          test "$(/usr/sbin/sysctl -n hw.memsize)" -ge 12884901888
+          python3 -B tools/qa-pixelgesture/image.py fetch "$p"
+          sdkmanager --channel=0 'emulator' 2>&1 | tee "$p/host-emulator-install.txt"
+          python3 -B tools/qa-pixelgesture/darwin-owner.py preflight "$ANDROID_HOME/emulator/emulator" "$p"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        timeout-minutes: 2
+        with:
+          github-token: ${{ github.token }}
+          repository: sundaysebasidian-byte/PixelGesture
+          run-id: 52671032895
+          artifact-ids: '18208356003'
+          path: ${{ runner.temp }}/pixelgesture-native-artifact
+          merge-multiple: true
+      - name: Fresh official pinned AOSP36 image after actual HVF only
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pixelgesture-native-results"
+          test ! -e "$ANDROID_HOME/system-images/android-36/default/x86_64"
+          sdkmanager --channel=0 'system-images;android-36;default;x86_64' 2>&1 | tee "$p/sdk-install.txt"
+          python3 -B tools/qa-pixelgesture/image.py installed "$p" "$ANDROID_HOME"
+          python3 - <<'PY'
+          import os,shutil
+          assert shutil.disk_usage(os.environ["RUNNER_TEMP"]).free>=8*1024**3
+          PY
+      - name: Build exact public-SDK self-target UI helper with ephemeral QA certificate
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B tools/qa-pixelgesture/ui-tree/build.py --sdk "$ANDROID_HOME" --out "$RUNNER_TEMP/pixelgesture-qa-ui-helper" | tee "$RUNNER_TEMP/pixelgesture-native-results/qa-ui-build.log"
+      - name: One owned Intel HVF guest lifecycle plus fresh historical picker
+        timeout-minutes: 45
+        shell: bash
+        run: python3 -B tools/qa-pixelgesture/launcher.py
+      - name: Require exact ordered actual native and picker receipts
+        timeout-minutes: 2
+        shell: bash
+        run: python3 -B tools/qa-pixelgesture/verify-result.py "$RUNNER_TEMP/pixelgesture-native-results"
+      - name: Preserve scoped actual native or HOLD evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        timeout-minutes: 2
+        with:
+          name: PixelGesture-v9-native-darwin-hvf-evidence
+          path: ${{ runner.temp }}/pixelgesture-native-results/
+          if-no-files-found: error
+          retention-days: 7

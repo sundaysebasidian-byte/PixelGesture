@@ -1,0 +1,117 @@
+{
+  "actual_exact_unchanged_debug_apk_inspected": {
+    "bytes": 208551,
+    "members": 14,
+    "native_libraries": 0,
+    "package": "com.pixelgesture.next",
+    "permissions": [
+      "android.permission.INTERNET",
+      "android.permission.REQUEST_INSTALL_PACKAGES",
+      "android.permission.VIBRATE"
+    ],
+    "sdk_min": 30,
+    "sdk_target": 33,
+    "sha256": "83eb079b46d5a6bb3953a6e16df3a9746041ebe064abc7a0b8c421435098f057",
+    "unsigned": false,
+    "version_code": 9,
+    "version_name": "0.7.1"
+  },
+  "actual_fresh_avd_prepared_no_mutable_data": {
+    "config_files": {
+      "config.ini": {
+        "bytes": 3504,
+        "sha256": "c35596a93c9dd3fe88c122ebfe55aee5f332d3f0509fb15fdadde4a4438ccad5"
+      }
+    },
+    "index_sha256": "d0d5d644bcf984ada9b1d509f6eae5b94cff307247858cc33330ee2e27c6c856",
+    "launch_flags": [
+      "-wipe-data",
+      "-no-snapshot"
+    ],
+    "legacy_userdata_absent": true,
+    "name": "pixelgesture-qa-552765bcbe73685c",
+    "schema": "pixelgesture-fresh-modern-avd-prelaunch-v1",
+    "seed": "empty_ext4_marker_no_legacy_userdata",
+    "snapshots_absent": true
+  },
+  "actual_granted_uid": 1001,
+  "actual_qa_helper": {
+    "apk_bytes": 12492,
+    "apk_sha256": "c15a4180b6a2d3165a2acfe1c65a4cb89fdc33bebe29f5d6640967d7467cccc8",
+    "cert_sha256": "5f70db56b0ebb70a5d680392cfc1ff53f763c9b7bfadcd7c882a77d84deabaf4",
+    "dex_sha256": "72045c838665d61b059512d515d7ec523508a078d94243d97233416f19773bb5",
+    "flag": 1,
+    "manifest_sha256": "a36783c5e1058a628f1f88bc80cd57242a492dfe7d2f0beb66bb0c8a5c0b546a",
+    "package": "io.pixelgesture.qa.tree",
+    "product_apk_changed": false,
+    "runner": "io.pixelgesture.qa.tree/.UiTreeInstrumentation",
+    "schema": "pixelgesture-public-sdk-ui-tree-helper-v1",
+    "sdk_jar_route": "installed_exact_official_jar",
+    "sdk_jar_sha256": "fd628aa21321859a9035c6aae4b084b7d3fdb3f230be5cd5ec76541e32f7c963",
+    "source_sha256": "f116dc2d1bc799f5e549898328b24c61102d10b8e49a3a524bfff6e5097cdda7",
+    "synthetic_key_removed": true
+  },
+  "apk_installed": false,
+  "attempt": 1,
+  "before_after_acl_sha256": "cd2e67f3b009d5683569ac8c3c2155f8206ff6aef030d0d761a63be7b4d243c8",
+  "emulator_console_bytes": 0,
+  "emulator_spawned": false,
+  "exact_single_grant": true,
+  "external_actor_unknown": true,
+  "first_postgrant_actual_api": 12,
+  "image_actual_members": {
+    "build.prop": {
+      "bytes": 5281,
+      "crc32": "fef1e552",
+      "sha256": "565447ab254aa5f2b974186471c28d10cfcab25c346470673d9f7b4d3ac0ac0b"
+    },
+    "data/empty_data_disk": {
+      "bytes": 107,
+      "crc32": "009eb746",
+      "sha256": "e4dc7c33a83013f3d9eb9b5a5693c912e83a9c7f978933b5c7600039dbfde903"
+    },
+    "kernel-ranchu": {
+      "bytes": 20489216,
+      "crc32": "ffffffff",
+      "sha256": "3f366c20522314f8ccbef89210eabec3491d18997799882e1f0d4d8134e8b937"
+    },
+    "ramdisk.img": {
+      "bytes": 2184138,
+      "crc32": "ec4ac2dd",
+      "sha256": "e1e798efba67b02c6813946283d94c6a33e55a30514865e1efe4b9b0c81fbac0"
+    },
+    "system.img": {
+      "bytes": 1898971136,
+      "crc32": "5c80f10f",
+      "sha256": "e4a0d85f11c5996ff3eded87800ac55a441829fb193502841ea128af82027d86"
+    },
+    "vendor.img": {
+      "bytes": 103809024,
+      "crc32": "f10d6a56",
+      "sha256": "7642724c862f2308d9652354b61b4430d37acfaf51ebe8a9579d8d3f692c6087"
+    }
+  },
+  "initial_and_immediate_postgrant": {
+    "errno": 13,
+    "phase": "open",
+    "status": "HOLD_KVM_UNAVAILABLE",
+    "type": "PermissionError"
+  },
+  "initial_readonly_no_mutation": true,
+  "job": 163030489141,
+  "modern_image_actual_match": true,
+  "native_cases_executed": 0,
+  "no_further_linux_KVM_regrant_or_retry": true,
+  "only_owned_residual_mask_later": true,
+  "original_acl_restored": true,
+  "qa_head": "006264c76aacf158ba2c61a6b1fe063771164783",
+  "qa_tree": "4b144cddb7dd79856b0a65abc3947c24a6909303",
+  "raw_artifact": 18212270160,
+  "raw_bytes": 84685,
+  "raw_crc": 26,
+  "raw_sha256": "92866d06c104996aed3520b1aa4912b5f3f69dd958b86944e1edd7820c5baa45",
+  "run": 52679684243,
+  "same_initial_granted_restored_kvm_inode": 641,
+  "schema": "pixelgesture-native-late-KVM-drift-terminal-actual-v1",
+  "status": "LINUX_KVM_ROUTE_STOPS_RECURRING_UID_DISAPPEARANCE_NO_GUEST"
+}

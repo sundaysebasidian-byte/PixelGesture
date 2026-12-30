@@ -1,0 +1,83 @@
+{
+  "artifacts": [
+    {
+      "digest": "sha256:c046fb515a8760500e1bb517ee9f65bb816dddf3ddba91f4129d3a95c8bfa746",
+      "id": 18208630258,
+      "name": "pixelgesture-unsigned-intake-66929c011c5056a1a4cf9336c43c1c392a82cb3a",
+      "size_in_bytes": 64012,
+      "workflow_run": {
+        "head_branch": "ux/lifecycle-presets-update-maintenance-20261230",
+        "head_repository_id": 1340725880,
+        "head_sha": "5f7149f617379024ecf64bb666ef7b99257bb667",
+        "id": 52671032895,
+        "repository_id": 1340725880
+      }
+    },
+    {
+      "digest": "sha256:d8eacc61b64e55019ce53023f9333171f4554a4b896ff028200b746acf43bb03",
+      "id": 18208356003,
+      "name": "pixel-gesture-debug-66929c011c5056a1a4cf9336c43c1c392a82cb3a",
+      "size_in_bytes": 99528,
+      "workflow_run": {
+        "head_branch": "ux/lifecycle-presets-update-maintenance-20261230",
+        "head_repository_id": 1340725880,
+        "head_sha": "5f7149f617379024ecf64bb666ef7b99257bb667",
+        "id": 52671032895,
+        "repository_id": 1340725880
+      }
+    }
+  ],
+  "debug_apk": {
+    "bytes": 208551,
+    "members": 14,
+    "native_libraries": 0,
+    "package": "com.pixelgesture.next",
+    "permissions": [
+      "android.permission.INTERNET",
+      "android.permission.REQUEST_INSTALL_PACKAGES",
+      "android.permission.VIBRATE"
+    ],
+    "sdk_min": 30,
+    "sdk_target": 33,
+    "sha256": "83eb079b46d5a6bb3953a6e16df3a9746041ebe064abc7a0b8c421435098f057",
+    "unsigned": false,
+    "version_code": 9,
+    "version_name": "0.7.1"
+  },
+  "debug_cert_sha256": "c5e6c4974ab164c248c906fd3dc0b934c49134734d6f98fbb96df171416fba2c",
+  "producer_job": 163002135290,
+  "schema": "pixelgesture-native-v9-producer-v1",
+  "source": {
+    "attempt": 1,
+    "checkout": "66929c011c5056a1a4cf9336c43c1c392a82cb3a",
+    "checkout_parents": [
+      "0493cab86a3fc4aa083a5088c64546915572ef07",
+      "5f7149f617379024ecf64bb666ef7b99257bb667"
+    ],
+    "event": "pull_request",
+    "head": "5f7149f617379024ecf64bb666ef7b99257bb667",
+    "owner_id": 292981763,
+    "pull_request": 15,
+    "repository": "sundaysebasidian-byte/PixelGesture",
+    "repository_id": 1340725880,
+    "run_id": 52671032895,
+    "tree": "3495eeb90a35a8008823e656035d18f88b1b6f51"
+  },
+  "unsigned_apk": {
+    "bytes": 124576,
+    "members": 13,
+    "native_libraries": 0,
+    "package": "com.pixelgesture.next",
+    "permissions": [
+      "android.permission.INTERNET",
+      "android.permission.REQUEST_INSTALL_PACKAGES",
+      "android.permission.VIBRATE"
+    ],
+    "sdk_min": 30,
+    "sdk_target": 33,
+    "sha256": "517ddff28955df7a572e09c875344426a314ff0227079e1f159d54889bb89615",
+    "unsigned": true,
+    "version_code": 9,
+    "version_name": "0.7.1"
+  }
+}
