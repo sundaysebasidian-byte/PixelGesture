@@ -4,11 +4,32 @@ All notable changes are documented here. The project follows semantic versioning
 
 ## [Unreleased]
 
-### Planned
+### Improvements
 
-- Physical-device validation on Android 17
-- Gesture sensitivity and timing profiles
-- Import and export of gesture configuration
+- Added selectable shorter, standard, or longer touch swipes and optional relaxed
+  multi-tap timing; retained the previous standard and Android's long-press setting.
+- Added local gesture-preset export and confirmed import, excluding the master
+  switch, language, accessibility permissions and updater state.
+- The status panel now distinguishes Android's enabled setting from the actual
+  connected service, pause state and a configuration with no active bindings.
+
+### Fixes
+
+- Bindings with missing or invalid actions no longer capture an otherwise idle edge;
+  backwards or malformed input cannot complete a pending action. Shake samples
+  from an earlier binding cannot trigger the new binding.
+- Reconnecting, superseding or unbinding the service synchronously retires the
+  previous windows, sensor and key ownership. Stale services cannot create or
+  consume overlays. Update operations share a bounded transfer deadline and
+  one flight across Activity recreation.
+- A preset is applied atomically and coalesced to one service refresh. A canceled
+  or late document read cannot apply settings, and an unresolved provider cannot
+  queue duplicate requests.
+
+### Still pending validation
+
+- Full Android on-device behavior, settings visuals, the original-signed
+  covering upgrade, and physical Android 17 compatibility.
 
 ## [0.7.0] - 2026-12-04
 

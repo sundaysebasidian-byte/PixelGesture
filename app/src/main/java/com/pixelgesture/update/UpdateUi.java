@@ -22,7 +22,8 @@ import java.util.concurrent.Executors;
 public final class UpdateUi {
     private static final String KEY_AUTO = "auto_check";
     private static final String KEY_DATE = "last_checked";
-    private static final long INTERVAL = 24 * 60 * 60 * 1000L;
+    private static final String KEY_ATTEMPT = "last_auto_attempt";
+    private static final UpdateWork WORK = new UpdateWork();
     private static final ExecutorService NETWORK = Executors.newSingleThreadExecutor();
 
     private final Activity activity;
@@ -30,13 +31,12 @@ public final class UpdateUi {
     private final Button check;
     private final Button recheck;
     private static final int ALLOW_INSTALL = 3917;
-    private boolean busy;
     private static final String KEY_VERSION = "discovered_version";
     private static final String KEY_CODE = "discovered_code";
     private static final String KEY_SIZE = "discovered_size";
     private static final String KEY_DIGEST = "discovered_digest";
     private final SharedPreferences.OnSharedPreferenceChangeListener onReleaseChanged = (p, key) -> {
-        if (KEY_VERSION.equals(key)) renderLabel();
+        if (KEY_VERSION.equals(key) || KEY_CODE.equals(key) || KEY_SIZE.equals(key) || KEY_DIGEST.equals(key)) renderLabel();
     };
 
     private UpdateUi(Activity activity, LinearLayout page) {
@@ -61,11 +61,14 @@ public final class UpdateUi {
         check.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View view) {
                 settings.registerOnSharedPreferenceChangeListener(onReleaseChanged);
+                WORK.addListener(workChanged);
                 renderLabel();
+                renderBusy();
                 maybeCheck();
             }
             @Override public void onViewDetachedFromWindow(View view) {
                 settings.unregisterOnSharedPreferenceChangeListener(onReleaseChanged);
+                WORK.removeListener(workChanged);
             }
         });
         recheck = new Button(activity);
@@ -74,6 +77,7 @@ public final class UpdateUi {
         page.addView(check);
         page.addView(recheck);
         renderLabel();
+        renderBusy();
     }
 
     public static UpdateUi addTo(Activity activity, LinearLayout page) {
@@ -94,7 +98,7 @@ public final class UpdateUi {
     private void maybeCheck() {
         long now = System.currentTimeMillis();
         long last = settings.getLong(KEY_DATE, 0);
-        if (settings.getBoolean(KEY_AUTO, false) && (last > now || now - last >= INTERVAL)) {
+        if (settings.getBoolean(KEY_AUTO, false) && UpdateWork.autoDue(now, last, settings.getLong(KEY_ATTEMPT, 0))) {
             startCheck(false);
         }
     }
@@ -103,21 +107,23 @@ public final class UpdateUi {
         return activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).getLongVersionCode();
     }
 
-    private void updateBusy(boolean value) {
-        busy = value;
-        check.setEnabled(!value);
-        recheck.setEnabled(!value);
+    private final Runnable workChanged = this::renderBusy;
+
+    private void renderBusy() {
+        check.setEnabled(!WORK.busy());
+        recheck.setEnabled(!WORK.busy());
     }
 
     private void startCheck(boolean explicit) {
-        if (busy) return;
-        updateBusy(true);
+        long ticket = WORK.begin();
+        if (ticket == 0) return;
+        if (!explicit) settings.edit().putLong(KEY_ATTEMPT, System.currentTimeMillis()).apply();
         NETWORK.execute(() -> {
             try {
                 UpdateRelease release = UpdateClient.check(activity.getApplicationContext());
                 boolean newer = release.newerThan(installedVersion());
                 activity.runOnUiThread(() -> {
-                    updateBusy(false);
+                    if (!WORK.finish(ticket)) return;
                     if (!explicit && !settings.getBoolean(KEY_AUTO, false)) return;
                     rememberRelease(newer ? release : null);
                     if (explicit && active()) {
@@ -127,7 +133,7 @@ public final class UpdateUi {
                 });
             } catch (Exception e) {
                 activity.runOnUiThread(() -> {
-                    updateBusy(false);
+                    if (!WORK.finish(ticket)) return;
                     if (explicit && active()) message(R.string.updates_check_failed);
                 });
             }
@@ -179,18 +185,18 @@ public final class UpdateUi {
     }
 
     private void download(UpdateRelease release) {
-        if (busy) return;
-        updateBusy(true);
+        long ticket = WORK.begin();
+        if (ticket == 0) return;
         NETWORK.execute(() -> {
             try {
                 UpdateClient.download(activity.getApplicationContext(), release, installedVersion());
                 activity.runOnUiThread(() -> {
-                    updateBusy(false);
+                    if (!WORK.finish(ticket)) return;
                     if (active()) promptInstall(release);
                 });
             } catch (Exception e) {
                 activity.runOnUiThread(() -> {
-                    updateBusy(false);
+                    if (!WORK.finish(ticket)) return;
                     if (active()) message(R.string.updates_verify_failed);
                 });
             }
@@ -199,13 +205,14 @@ public final class UpdateUi {
 
     private void promptInstall(UpdateRelease release) {
         new AlertDialog.Builder(activity).setTitle(R.string.updates_ready)
-                .setMessage(R.string.updates_ready_detail)
+                .setMessage(activity.getString(R.string.updates_ready_detail, release.version))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.updates_install, (dialog, choice) -> install(release))
                 .show();
     }
 
     private void install(UpdateRelease release) {
+        if (WORK.busy()) return;
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             new AlertDialog.Builder(activity).setTitle(R.string.updates_permission)
                     .setMessage(R.string.updates_permission_detail)
@@ -222,20 +229,20 @@ public final class UpdateUi {
                     }).show();
             return;
         }
-        if (busy) return;
-        updateBusy(true);
+        long ticket = WORK.begin();
+        if (ticket == 0) return;
         NETWORK.execute(() -> {
             try {
                 UpdateClient.verifyCachedApk(activity.getApplicationContext(), release);
                 activity.runOnUiThread(() -> {
-                    updateBusy(false);
+                    if (!WORK.finish(ticket)) return;
                     if (active()) launchInstaller(release);
                 });
             } catch (Exception e) {
                 final boolean cleared = !UpdateClient.cachedApk(activity, release).exists()
                         || UpdateClient.cachedApk(activity, release).delete();
                 activity.runOnUiThread(() -> {
-                    updateBusy(false);
+                    if (!WORK.finish(ticket)) return;
                     if (active()) {
                         if (!cleared) message(R.string.updates_verify_failed);
                         else promptDownload(release);

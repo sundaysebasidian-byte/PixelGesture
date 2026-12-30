@@ -2,4 +2,30 @@
 <resources>
     <string name="section_updates_title">Updates</string>
     <string name="section_enabled_count">%1$d of %2$d on</string>
+    <string name="service_connecting">Enabled in Android. Waiting for connection.</string>
+    <string name="service_no_bindings">Service connected. No active gestures.</string>
+    <string name="touch_sensitivity_title">Swipe distance</string>
+    <string name="touch_sensitivity_description">Applies to edge and corner swipes. A shorter distance makes swipes easier to trigger.</string>
+    <string name="touch_shorter">Shorter</string>
+    <string name="touch_standard">Standard</string>
+    <string name="touch_longer">Longer</string>
+    <string name="tap_timing_title">Multi-tap timing</string>
+    <string name="tap_timing_description">Touch gestures only. Android’s long-press accessibility setting stays unchanged.</string>
+    <string name="tap_system">System timing</string>
+    <string name="tap_relaxed">More time between taps (+150 ms)</string>
+    <string name="preset_title">Gesture presets</string>
+    <string name="preset_description">Save or restore bindings, app targets, swipe and tap settings, edge width, and haptics. The main switch, language, service permissions, and update settings stay unchanged.</string>
+    <string name="preset_export">Export preset</string>
+    <string name="preset_import">Import preset</string>
+    <string name="preset_unavailable">No document picker is available.</string>
+    <string name="preset_failed">Could not read or write this preset. Check the file and its supported settings.</string>
+    <string name="preset_exported">Preset saved to the selected document.</string>
+    <string name="preset_review_title">Replace gesture settings?</string>
+    <string name="preset_review_detail">This preset has %1$d bindings, with %2$d active when gestures are enabled. Your main switch, language, update settings, and system service permissions will not change.</string>
+    <string name="preset_apply">Replace bindings and tuning</string>
+    <string name="preset_imported">Gesture preset applied.</string>
+    <string name="preset_active_review">Active shortcuts in this preset:</string>
+    <string name="preset_app_review">%1$s (%2$s)</string>
+    <string name="preset_provider_busy">A previous document provider is still responding. Try again when it finishes.</string>
+    <string name="preset_provider_timeout">The selected document did not respond in time. No settings were changed.</string>
 </resources>

@@ -4,7 +4,7 @@
     <string name="subtitle">把 Pixel 的边缘和硬件按键变成你的操作层</string><string name="service_status_title">服务状态</string><string name="checking">检查中…</string>
     <string name="open_accessibility_settings">打开无障碍设置</string><string name="manage_accessibility_service">管理无障碍服务</string><string name="open_app_details">无法启用？打开应用详情</string>
     <string name="restricted_settings_help">若系统显示“受限设置”，请打开应用详情，点击右上角菜单并允许受限设置，再返回启用服务。手势服务不读取屏幕内容，也不联网。</string>
-    <string name="service_enabled">服务已启用</string><string name="service_disabled">未启用 · 请在系统设置中打开 Pixel Gesture Next</string>
+    <string name="service_enabled">服务已连接</string><string name="service_disabled">服务未开启，请在系统设置中启用 Pixel Gesture Next。</string>
     <string name="language_title">语言</string><string name="language_description">默认语言为英语；此选项覆盖应用内全部标签、动作和提示。</string><string name="language_english">English</string><string name="language_chinese">简体中文</string>
     <string name="master_title">手势引擎</string><string name="master_description">暂停全部手势而不丢失任何绑定。</string><string name="master_switch">启用所有已配置手势</string>
     <string name="section_edge_title">基础边缘手势</string><string name="section_edge_description">安全默认仅开启左右向内滑并映射为返回；其余手势按需开启。</string>
@@ -26,7 +26,7 @@
     <string name="g_shake">摇一摇</string><string name="d_shake">摇动 Pixel 触发动作</string><string name="g_volume_chord">同时按下音量键</string><string name="d_volume_chord">在约 0.5 秒内按下音量上/下键</string><string name="g_volume_up_double">双击音量上键</string><string name="d_volume_up_double">快速按下音量上键两次</string><string name="g_volume_down_double">双击音量下键</string><string name="d_volume_down_double">快速按下音量下键两次</string><string name="g_volume_up_long">长按音量上键</string><string name="d_volume_up_long">按住音量上键约 0.65 秒</string><string name="g_volume_down_long">长按音量下键</string><string name="d_volume_down_long">按住音量下键约 0.65 秒</string>
     <string name="setting_choice">%1$s：%2$s</string>
     <string name="settings_unavailable">未能打开系统设置，请在设备设置中打开。</string>
-    <string name="service_paused">服务已启用 · 手势已暂停</string>
+    <string name="service_paused">服务已连接，手势已暂停。</string>
     <string name="retry_app_list">应用列表暂不可用，点按重试</string>
     <string name="search_apps">搜索名称或应用包名</string>
     <string name="no_matching_apps">没有匹配的应用</string>
@@ -39,7 +39,7 @@
     <string name="updates_download">下载更新</string>
     <string name="updates_verify_failed">下载或校验失败，未安装任何内容。</string>
     <string name="updates_ready">更新已校验</string>
-    <string name="updates_ready_detail">Android 会要求确认安装。你的设置仍保留在设备上。</string>
+    <string name="updates_ready_detail">版本 %1$s 已验证。Android 会要求确认安装，你的设置仍保留在设备上。</string>
     <string name="updates_install">打开系统安装器</string>
     <string name="updates_permission">需要安装权限</string>
     <string name="updates_permission_detail">Android 要求授权后才能从本应用打开安装器。你也可以保留关闭并手动安装。</string>

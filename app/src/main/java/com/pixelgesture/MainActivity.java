@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -13,6 +14,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.OperationCanceledException;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -26,6 +29,9 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.List;
 
 /** Localized, lazy-loading settings screen for the gesture service. */
@@ -108,6 +114,24 @@ public class MainActivity extends Activity {
     private ScrollView settingsScroll;
     private final WidthSetting widthEdit = new WidthSetting();
     private View detailsHelp, restrictedHelp;
+    private final android.os.Handler uiHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable runtimeChanged = this::updateServiceState;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener statusPrefsChanged = (p, key) -> {
+        if (key == null || AppConfig.MASTER_ENABLED.equals(key) || AppConfig.gestureForPreferenceKey(key) != null
+                || key.endsWith("_app_package")) {
+            uiHandler.removeCallbacks(runtimeChanged);
+            uiHandler.post(runtimeChanged);
+        }
+    };
+    private static final int EXPORT_PRESET = 3918, IMPORT_PRESET = 3919;
+    private static final long PRESET_PROVIDER_TIMEOUT_MS = 25_000L;
+    private PresetIoGate.Ticket presetTicket;
+    private CancellationSignal presetSignal;
+    private Thread presetWorker;
+    private Runnable presetTimeout;
+    private Button exportPreset, importPreset;
+    private boolean resumed, presetBusy;
+    private GesturePreset pendingImport, reviewingImport;
     private final android.database.ContentObserver servicesChanged =
             new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
                 @Override public void onChange(boolean selfChange) { updateServiceState(); }
@@ -132,8 +156,14 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             int[] keys = savedInstanceState.getIntArray("sections");
             if (keys != null) for (int key : keys) sections.put(Math.abs(key), key > 0);
+            byte[] review = savedInstanceState.getByteArray("presetReview");
+            if (review != null) {
+                try { pendingImport = GesturePreset.parse(review); }
+                catch (IllegalArgumentException invalid) { pendingImport = null; }
+            }
         }
         setContentView(buildScreen());
+        presetBusy(pendingImport != null);
         if (savedInstanceState != null) {
             int y = savedInstanceState.getInt("scroll");
             settingsScroll.post(() -> settingsScroll.scrollTo(0, y));
@@ -156,14 +186,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         picker.resume();
+        ServiceConnectionState.GLOBAL.addListener(runtimeChanged);
+        prefs.registerOnSharedPreferenceChangeListener(statusPrefsChanged);
         getContentResolver().registerContentObserver(Settings.Secure.getUriFor(
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, servicesChanged);
         updateServiceState();
+        presentPendingImport();
     }
 
     @Override
     protected void onPause() {
+        resumed = false;
+        ServiceConnectionState.GLOBAL.removeListener(runtimeChanged);
+        prefs.unregisterOnSharedPreferenceChangeListener(statusPrefsChanged);
+        uiHandler.removeCallbacks(runtimeChanged);
         flushWidth();
         picker.pause();
         getContentResolver().unregisterContentObserver(servicesChanged);
@@ -177,10 +215,16 @@ public class MainActivity extends Activity {
         for (int i = 0; i < keys.length; i++) keys[i] = sections.keyAt(i) * (sections.valueAt(i) ? 1 : -1);
         state.putIntArray("sections", keys);
         state.putInt("scroll", settingsScroll.getScrollY());
+        GesturePreset review = pendingImport != null ? pendingImport : reviewingImport;
+        if (review != null) state.putByteArray("presetReview", review.encode());
     }
 
     @Override
     protected void onDestroy() {
+        ServiceConnectionState.GLOBAL.removeListener(runtimeChanged);
+        uiHandler.removeCallbacks(runtimeChanged);
+        cancelPresetIo(false);
+        pendingImport = null;
         picker.destroy();
         super.onDestroy();
     }
@@ -195,6 +239,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == EXPORT_PRESET || requestCode == IMPORT_PRESET) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null
+                    && "content".equals(data.getData().getScheme())) {
+                transferPreset(requestCode, data.getData());
+            } else presetBusy(false);
+            return;
+        }
         if (updateUi != null) updateUi.onActivityResult(requestCode);
     }
 
@@ -350,12 +401,7 @@ public class MainActivity extends Activity {
     private int enabledCount(GestureSpec[] specs) {
         int count = 0;
         for (GestureSpec spec : specs) {
-            if (!prefs.getBoolean(AppConfig.enabledKey(spec.key), false)) continue;
-            String action = prefs.getString(spec.key, AppConfig.NONE);
-            if (AppConfig.NONE.equals(action) || actionIndex(action) < 0) continue;
-            if (AppConfig.OPEN_APP.equals(action)
-                    && prefs.getString(AppConfig.appPackageKey(spec.key), "").isEmpty()) continue;
-            count++;
+            if (AppConfig.bindingActive(prefs, spec.key)) count++;
         }
         return count;
     }
@@ -398,6 +444,16 @@ public class MainActivity extends Activity {
         haptic.setOnCheckedChangeListener((buttonView, checked) -> prefs.edit().putBoolean(AppConfig.HAPTIC, checked).apply());
         section.addView(haptic, new LinearLayout.LayoutParams(-1, -2));
 
+        addTouchChoice(section, R.string.touch_sensitivity_title, R.string.touch_sensitivity_description,
+                AppConfig.TOUCH_SENSITIVITY, TouchProfile.SENSITIVITY,
+                new int[]{R.string.touch_shorter, R.string.touch_standard, R.string.touch_longer}, 1);
+        addTouchChoice(section, R.string.tap_timing_title, R.string.tap_timing_description,
+                AppConfig.TAP_TIMING, TouchProfile.TIMING,
+                new int[]{R.string.tap_system, R.string.tap_relaxed}, 0);
+
+        section.addView(divider(), marginParams(-1, 1, 0, 12, 0, 12));
+        addPresetControls(section);
+
         section.addView(divider(), marginParams(-1, 1, 0, 12, 0, 12));
         TextView resetTitle = text(getString(R.string.reset_title), 15, text);
         resetTitle.setTypeface(medium);
@@ -406,6 +462,213 @@ public class MainActivity extends Activity {
         Button reset = button(getString(R.string.reset_button), false);
         reset.setOnClickListener(v -> confirmReset());
         section.addView(reset, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addTouchChoice(LinearLayout parent, int title, int description, String preference,
+                                String[] keys, int[] titles, int defaultIndex) {
+        TextView heading = text(getString(title), 15, text);
+        heading.setTypeface(medium);
+        parent.addView(heading, marginParams(-1, -2, 0, 12, 0, 2));
+        parent.addView(text(getString(description), 13, secondary), marginParams(-1, -2, 0, 0, 0, 6));
+        String[] labels = new String[titles.length];
+        for (int i = 0; i < titles.length; i++) labels[i] = getString(titles[i]);
+        Button button = valueButton("");
+        Runnable render = () -> {
+            String value = prefs.getString(preference, keys[defaultIndex]);
+            int index = defaultIndex;
+            for (int i = 0; i < keys.length; i++) if (keys[i].equals(value)) index = i;
+            button.setText(labels[index]);
+            button.setContentDescription(getString(R.string.setting_choice, getString(title), labels[index]));
+        };
+        render.run();
+        button.setOnClickListener(v -> {
+            int current = defaultIndex;
+            for (int i = 0; i < keys.length; i++)
+                if (keys[i].equals(prefs.getString(preference, keys[defaultIndex]))) current = i;
+            new AlertDialog.Builder(this).setTitle(title)
+                    .setSingleChoiceItems(labels, current, (dialog, which) -> {
+                        dialog.dismiss();
+                        if (!keys[which].equals(prefs.getString(preference, keys[defaultIndex])))
+                            prefs.edit().putString(preference, keys[which]).apply();
+                        render.run();
+                    }).setNegativeButton(R.string.cancel, null).show();
+        });
+        parent.addView(button, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void addPresetControls(LinearLayout parent) {
+        TextView heading = text(getString(R.string.preset_title), 15, text);
+        heading.setTypeface(medium);
+        heading.setAccessibilityHeading(true);
+        parent.addView(heading, marginParams(-1, -2, 0, 0, 0, 2));
+        parent.addView(text(getString(R.string.preset_description), 13, secondary), marginParams(-1, -2, 0, 0, 0, 8));
+        exportPreset = button(getString(R.string.preset_export), false);
+        importPreset = button(getString(R.string.preset_import), false);
+        exportPreset.setOnClickListener(v -> choosePreset(EXPORT_PRESET));
+        importPreset.setOnClickListener(v -> choosePreset(IMPORT_PRESET));
+        parent.addView(exportPreset, new LinearLayout.LayoutParams(-1, -2));
+        parent.addView(importPreset, marginParams(-1, -2, 0, 8, 0, 0));
+    }
+
+    private void presetBusy(boolean value) {
+        presetBusy = value;
+        if (exportPreset != null) exportPreset.setEnabled(!value);
+        if (importPreset != null) importPreset.setEnabled(!value);
+    }
+
+    private void choosePreset(int requestCode) {
+        if (presetBusy) return;
+        if (PresetIoGate.GLOBAL.busy()) {
+            Toast.makeText(this, R.string.preset_provider_busy, Toast.LENGTH_LONG).show();
+            return;
+        }
+        flushWidth();
+        // Fail before creating a new user document if existing stored values cannot be exported.
+        if (requestCode == EXPORT_PRESET) {
+            try { GesturePreset.from(prefs).encode(); }
+            catch (IllegalArgumentException invalid) {
+                Toast.makeText(this, R.string.preset_failed, Toast.LENGTH_LONG).show();
+                return;
+            }
+        }
+        Intent intent = new Intent(requestCode == EXPORT_PRESET ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(requestCode == EXPORT_PRESET ? "text/plain" : "*/*");
+        if (requestCode == EXPORT_PRESET) intent.putExtra(Intent.EXTRA_TITLE, "PixelGesture-settings.pgpreset");
+        presetBusy(true);
+        try { startActivityForResult(intent, requestCode); }
+        catch (android.content.ActivityNotFoundException | SecurityException e) {
+            presetBusy(false);
+            Toast.makeText(this, R.string.preset_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void transferPreset(int requestCode, Uri uri) {
+        if (isFinishing() || isDestroyed()) return;
+        presetBusy(true);
+        // Snapshot exactly once before the worker; SAF owns the explicitly chosen document only.
+        final byte[] bytes;
+        try { bytes = requestCode == EXPORT_PRESET ? GesturePreset.from(prefs).encode() : null; }
+        catch (IllegalArgumentException e) {
+            presetBusy(false);
+            Toast.makeText(this, R.string.preset_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final PresetIoGate.Ticket ticket = PresetIoGate.GLOBAL.begin();
+        if (ticket == null) {
+            presetBusy(false);
+            Toast.makeText(this, R.string.preset_provider_busy, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final CancellationSignal signal = new CancellationSignal();
+        final long deadline = android.os.SystemClock.elapsedRealtime() + PRESET_PROVIDER_TIMEOUT_MS;
+        presetTicket = ticket;
+        presetSignal = signal;
+        presetWorker = new Thread(() -> {
+            GesturePreset candidate = null;
+            boolean success = false;
+            try {
+                if (ticket.cancelled()) throw new IOException("Cancelled");
+                // Cancellation is supported by the chosen document provider when available.
+                // Do not assume an unresponsive provider actually exits at the UI deadline.
+                if (requestCode == EXPORT_PRESET) {
+                    try (AssetFileDescriptor fd = getContentResolver().openAssetFileDescriptor(uri, "wt", signal)) {
+                        if (fd == null || ticket.cancelled() || Thread.currentThread().isInterrupted())
+                            throw new IOException("No selected document");
+                        try (OutputStream out = fd.createOutputStream()) { out.write(bytes); }
+                    }
+                } else {
+                    try (AssetFileDescriptor fd = getContentResolver().openAssetFileDescriptor(uri, "r", signal)) {
+                        if (fd == null || ticket.cancelled()) throw new IOException("No selected document");
+                        try (InputStream in = fd.createInputStream()) { candidate = GesturePreset.read(in); }
+                    }
+                }
+                success = !ticket.cancelled() && !Thread.currentThread().isInterrupted()
+                        && android.os.SystemClock.elapsedRealtime() < deadline;
+            } catch (IOException | IllegalArgumentException | SecurityException | OperationCanceledException ignored) {
+                // Report only a generic selected-document failure, never provider or app target internals.
+            } finally {
+                final GesturePreset result = candidate;
+                final boolean completed = success;
+                runOnUiThread(() -> finishPresetIo(ticket, requestCode, result, completed));
+            }
+        }, "PixelGesture-preset");
+        presetTimeout = () -> cancelPresetIo(true);
+        uiHandler.postDelayed(presetTimeout, PRESET_PROVIDER_TIMEOUT_MS);
+        try { presetWorker.start(); }
+        catch (RuntimeException failedToStart) { finishPresetIo(ticket, requestCode, null, false); }
+    }
+
+    private void cancelPresetIo(boolean timedOut) {
+        if (presetTimeout != null) uiHandler.removeCallbacks(presetTimeout);
+        PresetIoGate.Ticket ticket = presetTicket;
+        if (!PresetIoGate.GLOBAL.cancel(ticket)) return;
+        // Do not block the main thread on a provider's cancellation binder call.
+        CancellationSignal signal = presetSignal;
+        Thread signalWorker = new Thread(signal::cancel, "PixelGesture-preset-cancel");
+        signalWorker.setDaemon(true);
+        signalWorker.start();
+        if (presetWorker != null) presetWorker.interrupt();
+        if (timedOut && !isFinishing() && !isDestroyed())
+            Toast.makeText(this, R.string.preset_provider_timeout, Toast.LENGTH_LONG).show();
+    }
+
+    private void finishPresetIo(PresetIoGate.Ticket ticket, int requestCode, GesturePreset result, boolean completed) {
+        boolean admitted = PresetIoGate.GLOBAL.finish(ticket);
+        if (presetTicket != ticket) return;
+        if (presetTimeout != null) uiHandler.removeCallbacks(presetTimeout);
+        presetTicket = null; presetSignal = null; presetWorker = null; presetTimeout = null;
+        if (isFinishing() || isDestroyed()) return;
+        if (!admitted) { presetBusy(false); return; } // No canceled/stale result crosses the preview boundary.
+        if (!completed || (requestCode == IMPORT_PRESET && result == null)) {
+            presetBusy(false);
+            Toast.makeText(this, R.string.preset_failed, Toast.LENGTH_LONG).show();
+        } else if (requestCode == EXPORT_PRESET) {
+            presetBusy(false);
+            Toast.makeText(this, R.string.preset_exported, Toast.LENGTH_SHORT).show();
+        } else {
+            pendingImport = result;
+            presentPendingImport();
+        }
+    }
+
+    private String gestureTitle(String key) {
+        for (GestureSpec[] group : new GestureSpec[][]{CORE_GESTURES, ADVANCED_GESTURES, TOP_GESTURES, HARDWARE_GESTURES})
+            for (GestureSpec spec : group) if (spec.key.equals(key)) return getString(spec.title);
+        throw new IllegalArgumentException("Unknown preset gesture");
+    }
+
+    private void presentPendingImport() {
+        if (!resumed || pendingImport == null || isFinishing() || isDestroyed()) return;
+        GesturePreset candidate = pendingImport;
+        pendingImport = null;
+        reviewingImport = candidate;
+        List<GesturePreset.Binding> active = candidate.activeBindings();
+        StringBuilder detail = new StringBuilder(getString(R.string.preset_review_detail, AppConfig.ALL_GESTURES.length, active.size()));
+        if (!active.isEmpty()) {
+            detail.append("\n\n").append(getString(R.string.preset_active_review));
+            for (GesturePreset.Binding binding : active) {
+                String action = actionLabels[actionIndex(binding.action)];
+                if (AppConfig.OPEN_APP.equals(binding.action))
+                    action = getString(R.string.preset_app_review, action, binding.target);
+                detail.append("\n").append(getString(R.string.setting_choice, gestureTitle(binding.gesture), action));
+            }
+        }
+        AlertDialog review = new AlertDialog.Builder(this)
+                .setTitle(R.string.preset_review_title)
+                .setMessage(detail.toString())
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.preset_apply, (d, choice) -> {
+                    reviewingImport = null;
+                    candidate.apply(prefs);
+                    Toast.makeText(this, R.string.preset_imported, Toast.LENGTH_SHORT).show();
+                    recreate();
+                }).create();
+        review.setOnDismissListener(d -> {
+            if (reviewingImport == candidate) reviewingImport = null;
+            presetBusy(false);
+        });
+        review.show();
     }
 
     /** UpdateUi owns all update behavior; this only frames and styles the views it adds. */
@@ -674,13 +937,24 @@ public class MainActivity extends Activity {
     private void updateServiceState() {
         if (serviceStatus == null) return;
         boolean enabled = isServiceEnabled();
-        boolean paused = !prefs.getBoolean(AppConfig.MASTER_ENABLED, true);
-        serviceStatus.setText(!enabled ? R.string.service_disabled : paused ? R.string.service_paused : R.string.service_enabled);
+        boolean anyBinding = false;
+        for (String gesture : AppConfig.ALL_GESTURES) if (AppConfig.bindingActive(prefs, gesture)) { anyBinding = true; break; }
+        ServiceConnectionState.Status state = ServiceConnectionState.GLOBAL.status(
+                enabled, prefs.getBoolean(AppConfig.MASTER_ENABLED, true), anyBinding);
+        int label, color;
+        switch (state) {
+            case CONNECTED: label = R.string.service_enabled; color = success; break;
+            case CONNECTING: label = R.string.service_connecting; color = warning; break;
+            case PAUSED: label = R.string.service_paused; color = warning; break;
+            case NO_BINDINGS: label = R.string.service_no_bindings; color = warning; break;
+            default: label = R.string.service_disabled; color = off;
+        }
+        serviceStatus.setText(label);
         int help = !enabled && Build.VERSION.SDK_INT >= 33 ? View.VISIBLE : View.GONE;
         detailsHelp.setVisibility(help);
         restrictedHelp.setVisibility(help);
         // Colour is reinforcement only; the status text always states the condition.
-        statusDot.setColor(!enabled ? off : paused ? warning : success);
+        statusDot.setColor(color);
         // Enabling is the primary call to action only while the service is actually off.
         styleButton(serviceButton, !enabled);
         serviceButton.setText(enabled ? R.string.manage_accessibility_service : R.string.open_accessibility_settings);
