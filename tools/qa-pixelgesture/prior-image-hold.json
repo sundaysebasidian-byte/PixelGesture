@@ -1,0 +1,23 @@
+{
+  "acl_restored": true,
+  "actual_blocker": "ValueError: actual installed system and fresh userdata",
+  "actual_kvm_api": 12,
+  "actual_one_uid": 1001,
+  "actual_sdk_manager_install_complete": true,
+  "apk_installed": false,
+  "artifact": 18210020433,
+  "attempt": 1,
+  "before_after_acl_sha256": "cd2e67f3b009d5683569ac8c3c2155f8206ff6aef030d0d761a63be7b4d243c8",
+  "emulator_launched": false,
+  "job": 163014469132,
+  "native_cases_executed": 0,
+  "no_new_permission_scope": true,
+  "qa_head": "8871f5f441febbc7f365d1d311c8db9aa6492047",
+  "qa_tree": "b1f9721b9e202a6397b8d1fc206eebe2b9aeded8",
+  "raw_bytes": 77176,
+  "raw_crc": 13,
+  "raw_sha256": "9883982539fcd5d31fe58f7366479050756246dd34da02b998aae126c4cbcb52",
+  "run": 52674818757,
+  "schema": "pixelgesture-acl-actual-native-HOLD-v1",
+  "status": "ACTUAL_KVM_CAPABILITY_AND_EXACT_RESTORE_PASS_IMAGE_LAYOUT_HOLD"
+}

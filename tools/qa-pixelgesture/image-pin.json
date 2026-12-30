@@ -1,0 +1,47 @@
+{
+  "archive": "https://dl.google.com/android/repository/sys-img/android/x86_64-36_r02.zip",
+  "availability": "official repository metadata and exact ZIP central directory/selected small members verified; full official archive remains SDK Manager checksum validated only",
+  "bytes": 844217077,
+  "data_seed": "empty_ext4_marker_no_legacy_userdata",
+  "emulator": {
+    "bytes": 350068887,
+    "linux_archive": "emulator-linux_x64-16970787.zip",
+    "repository": "https://dl.google.com/android/repository/repository2-1.xml",
+    "revision": "37.3.10",
+    "sha1": "5f7314368fc6c05c937f6991bb4106214dc389e7"
+  },
+  "min_emulator_revision": "35.4.9",
+  "modern_members": {
+    "build.prop": {
+      "bytes": 5281,
+      "crc32": "fef1e552",
+      "sha256": "565447ab254aa5f2b974186471c28d10cfcab25c346470673d9f7b4d3ac0ac0b"
+    },
+    "data/empty_data_disk": {
+      "bytes": 107,
+      "crc32": "009eb746",
+      "sha256": "e4dc7c33a83013f3d9eb9b5a5693c912e83a9c7f978933b5c7600039dbfde903"
+    },
+    "kernel-ranchu": {
+      "bytes": 20489216,
+      "crc32": "ffffffff"
+    },
+    "ramdisk.img": {
+      "bytes": 2184138,
+      "crc32": "ec4ac2dd"
+    },
+    "system.img": {
+      "bytes": 1898971136,
+      "crc32": "5c80f10f"
+    },
+    "vendor.img": {
+      "bytes": 103809024,
+      "crc32": "f10d6a56"
+    }
+  },
+  "official_sha1": "829c076e8ff448a336097ae25a355b495ba36e2c",
+  "package": "system-images;android-36;default;x86_64",
+  "repository": "https://dl.google.com/android/repository/sys-img/android/sys-img2-1.xml",
+  "revision": 2,
+  "schema": "pixelgesture-native-image-inert-v2"
+}

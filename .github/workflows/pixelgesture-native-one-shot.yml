@@ -1,0 +1,120 @@
+name: PixelGesture 0.7.1 owned native just-in-time KVM lease
+on:
+  push:
+    branches: [qa/pixelgesture-native-late-kvm-20261230]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pixelgesture-native-late-kvm-20261230
+  cancel-in-progress: false
+jobs:
+  native:
+    if: ${{ github.repository == 'sundaysebasidian-byte/PixelGesture' && github.repository_id == '1340725880' && github.repository_owner_id == '292981763' && github.event.created == true && github.event.deleted == false && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Exact one-shot source and official v9 producer intake
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          python3 -B tools/qa-pixelgesture/source-intake.py
+          unset GH_READ_TOKEN
+          python3 -B tools/qa-pixelgesture/test-integrated.py
+          python3 -B tools/qa-pixelgesture/test-kvm-lease.py
+          python3 -B tools/qa-pixelgesture/test-modern-image.py
+          python3 -B tools/qa-pixelgesture/test-ui-tree.py
+          python3 -B tools/qa-pixelgesture/test-late-lease.py
+      - name: Read-only host resource and exact KVM-open boundary
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pixelgesture-native-results"
+          test "$(uname -s)-$(uname -m)" = Linux-x86_64
+          df -k "$RUNNER_TEMP" | tee "$p/host-disk.txt"
+          grep -E '^MemAvailable:' /proc/meminfo | tee "$p/host-memory.txt"
+          python3 - <<'PY'
+          import os,shutil,pathlib
+          assert os.cpu_count()>=2
+          assert shutil.disk_usage(os.environ["RUNNER_TEMP"]).free>=8*1024**3
+          m=[int(x.split()[1]) for x in pathlib.Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemAvailable:")]
+          assert len(m)==1 and m[0]>=7*1024**2
+          PY
+          python3 -B tools/qa-pixelgesture/kvm-lease.py observe | tee "$p/kvm-readonly-console.log"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        timeout-minutes: 3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        timeout-minutes: 5
+        with:
+          packages: 'platform-tools build-tools;33.0.2 platforms;android-33'
+          cmdline-tools-version: '15859902'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        timeout-minutes: 2
+        with:
+          github-token: ${{ github.token }}
+          repository: sundaysebasidian-byte/PixelGesture
+          run-id: 52671032895
+          artifact-ids: '18208356003'
+          path: ${{ runner.temp }}/pixelgesture-native-artifact
+          merge-multiple: true
+      - name: Fresh official pinned AOSP36 image after exact readonly host admission
+        timeout-minutes: 18
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pixelgesture-native-results"
+          test ! -e "$ANDROID_HOME/system-images/android-36/default/x86_64"
+          python3 -B tools/qa-pixelgesture/image.py fetch "$p"
+          sdkmanager --channel=0 'emulator' 'system-images;android-36;default;x86_64' 2>&1 | tee "$p/sdk-install.txt"
+          python3 -B tools/qa-pixelgesture/image.py installed "$p" "$ANDROID_HOME"
+          python3 - <<'PY'
+          import os,shutil,pathlib
+          assert shutil.disk_usage(os.environ["RUNNER_TEMP"]).free>=4*1024**3
+          m=[int(x.split()[1]) for x in pathlib.Path("/proc/meminfo").read_text().splitlines() if x.startswith("MemAvailable:")]
+          assert len(m)==1 and m[0]>=7*1024**2
+          PY
+      - name: Build exact public-SDK self-target UI helper with ephemeral QA certificate
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B tools/qa-pixelgesture/ui-tree/build.py --sdk "$ANDROID_HOME" --out "$RUNNER_TEMP/pixelgesture-qa-ui-helper" | tee "$RUNNER_TEMP/pixelgesture-native-results/qa-ui-build.log"
+      - name: One owned Android guest, lifecycle plus fresh historical picker
+        timeout-minutes: 40
+        shell: bash
+        run: python3 -B tools/qa-pixelgesture/launcher.py
+      - name: Always restore exact original device ACL and owned UID
+        if: always()
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/pixelgesture-native-results"
+          if [ -d "$p" ]; then
+            python3 -B tools/qa-pixelgesture/kvm-lease.py revoke | tee "$p/kvm-lease-restore-console.log"
+          fi
+      - name: Require exact ordered actual native and picker receipts
+        timeout-minutes: 2
+        shell: bash
+        run: python3 -B tools/qa-pixelgesture/verify-result.py "$RUNNER_TEMP/pixelgesture-native-results"
+      - name: Preserve scoped actual native or HOLD evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        timeout-minutes: 2
+        with:
+          name: PixelGesture-v9-native-late-kvm-evidence
+          path: ${{ runner.temp }}/pixelgesture-native-results/
+          if-no-files-found: error
+          retention-days: 7
