@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.pixelgesture.qa.tree" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="33" />
+    <application android:label="PixelGesture isolated UI tree QA" android:allowBackup="false" android:debuggable="false" android:hasCode="true" />
+    <instrumentation android:name=".UiTreeInstrumentation" android:targetPackage="io.pixelgesture.qa.tree" android:label="Non-suppressing UI tree QA" />
+</manifest>

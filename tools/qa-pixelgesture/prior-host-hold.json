@@ -1,0 +1,27 @@
+{
+  "apk_download": false,
+  "attempt": 1,
+  "emulator_launched": false,
+  "host_disk_available_kib": 88932052,
+  "host_memavailable_kib": 15405160,
+  "image_download": false,
+  "job_id": 163008837764,
+  "native_cases_executed": 0,
+  "new_permissions": false,
+  "no_retry": true,
+  "producer_artifacts": [
+    18208630258,
+    18208356003
+  ],
+  "producer_job": 163002135290,
+  "producer_run": 52671032895,
+  "qa_head": "bac92e6c1a83db722dfc4be403994af55f6db9f2",
+  "qa_tree": "99800cb33aac1a930cce79099dff605371bc2adf",
+  "raw_artifact": 18208403076,
+  "raw_bytes": 1287,
+  "raw_sha256": "51835182ba8be1033a13d36d4c7741fbecf024d9b9172d3908e5ba02c10efd0e",
+  "run_id": 52673093352,
+  "schema": "pixelgesture-v9-native-actual-terminal-HOLD-v1",
+  "source_intake_actual_pass": true,
+  "status": "HOLD_HOST_KVM_PERMISSION_ERRNO13"
+}
