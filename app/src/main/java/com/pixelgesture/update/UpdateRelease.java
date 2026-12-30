@@ -59,6 +59,11 @@ final class UpdateRelease {
         return new UpdateRelease(version, parsedCode, parsedSize, digest.toLowerCase(Locale.ROOT));
     }
 
+    boolean sameIdentity(UpdateRelease other) {
+        return other != null && versionCode == other.versionCode && size == other.size
+                && version.equals(other.version) && sha256.equals(other.sha256);
+    }
+
     boolean newerThan(long installed) {
         return versionCode > installed;
     }

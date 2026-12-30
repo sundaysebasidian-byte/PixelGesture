@@ -28,7 +28,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
@@ -556,13 +555,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
         }
 
         void configure(int mask) {
-            ViewConfiguration system = ViewConfiguration.get(getContext());
-            String sensitivity = service.prefs.getString(AppConfig.TOUCH_SENSITIVITY, TouchProfile.STANDARD);
-            String timing = service.prefs.getString(AppConfig.TAP_TIMING, TouchProfile.SYSTEM);
-            gesture.configure(system.getScaledTouchSlop(), system.getScaledDoubleTapSlop(),
-                    Math.round(TouchProfile.swipeDp(sensitivity) * getResources().getDisplayMetrics().density),
-                    ViewConfiguration.getLongPressTimeout(),
-                    TouchProfile.betweenTaps(timing, ViewConfiguration.getDoubleTapTimeout()), mask);
+            TouchInput.configure(gesture, getContext(), service.prefs, mask);
         }
 
         void cancelTouch() { gesture.cancel(); }
@@ -576,22 +569,7 @@ public class GestureAccessibilityService extends AccessibilityService implements
 
         @Override public boolean onTouchEvent(MotionEvent event) {
             if (!service.acceptsTouch(side, this)) { gesture.cancel(); return false; }
-            int action = event.getActionMasked();
-            if (event.getPointerCount() != 1 || action == MotionEvent.ACTION_CANCEL
-                    || (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0
-                    || (event.getButtonState() & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_TERTIARY)) != 0) {
-                gesture.cancel();
-                return true;
-            }
-            if (action == MotionEvent.ACTION_DOWN) {
-                gesture.down(event.getX(), event.getY(), event.getEventTime());
-            } else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
-                // Android can batch move samples; a trip out and back still cancels a stationary hold/tap.
-                for (int i = 0; i < event.getHistorySize(); i++)
-                    gesture.sample(event.getHistoricalX(i), event.getHistoricalY(i));
-                if (action == MotionEvent.ACTION_MOVE) gesture.sample(event.getX(), event.getY());
-                else gesture.up(event.getX(), event.getY(), event.getEventTime());
-            }
+            TouchInput.dispatch(gesture, event);
             return true;
         }
 

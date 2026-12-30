@@ -28,4 +28,26 @@
     <string name="preset_app_review">%1$s（%2$s）</string>
     <string name="preset_provider_busy">上一次文件提供方仍未响应完成，请稍后再试。</string>
     <string name="preset_provider_timeout">所选文件未及时响应，未更改手势设置。</string>
+    <string name="practice_title">手势练习</string>
+    <string name="practice_entry">先安全练习已配置的手势，再到其他应用中使用。</string>
+    <string name="practice_description">选择边缘或角落，在高亮的练习区内开始操作。使用当前的手势绑定和触控时间，不会执行任何动作。</string>
+    <string name="practice_left">左侧边缘</string>
+    <string name="practice_right">右侧边缘</string>
+    <string name="practice_bottom">底部边缘</string>
+    <string name="practice_top_left">左上角</string>
+    <string name="practice_top_right">右上角</string>
+    <string name="practice_choose_zone">练习区域</string>
+    <string name="practice_zone">区域：%1$s</string>
+    <string name="practice_active_count">该区域已配置 %1$d 个快捷手势</string>
+    <string name="practice_no_binding">该区域没有启用的快捷手势。请选择其他区域或先配置手势。</string>
+    <string name="practice_pad_description">本地手势练习区。在高亮线附近开始，在区域内滑动或轻触。</string>
+    <string name="practice_waiting">试试已启用的手势</string>
+    <string name="practice_recognized">已识别：%1$s\n动作：%2$s（仅预览）</string>
+    <string name="practice_close">关闭</string>
+    <string name="updates_available_version">更新至 %1$s</string>
+    <string name="updates_status_initial">已安装 %1$s\n尚未检查更新</string>
+    <string name="updates_status_checked">已安装 %1$s\n上次成功检查：%2$s</string>
+    <string name="updates_status_checking">正在检查更新…</string>
+    <string name="updates_status_downloading">正在下载并验证…</string>
+    <string name="updates_status_verifying">正在验证安装包…</string>
 </resources>

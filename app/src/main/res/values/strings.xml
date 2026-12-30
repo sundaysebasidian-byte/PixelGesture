@@ -95,7 +95,7 @@
     <string name="retry_app_list">App list unavailable · Tap to retry</string>
     <string name="search_apps">Search by app name or package</string>
     <string name="no_matching_apps">No matching apps</string>
-    <string name="updates_auto">Check automatically when the app opens</string>
+    <string name="updates_auto">Check automatically when opening or returning to the app</string>
     <string name="updates_check">Check for updates</string>
     <string name="updates_current">You have the latest version.</string>
     <string name="updates_check_failed">Could not check GitHub for updates. Try again later.</string>
@@ -111,4 +111,5 @@
     <string name="updates_open_settings">Open system settings</string>
     <string name="updates_install_failed">Android could not open the installer. You can download the release from GitHub.</string>
     <string name="unknown_action">Unsupported action · Choose another</string>
+    <string name="updates_release_changed">The available release changed. Check again before installing.</string>
 </resources>

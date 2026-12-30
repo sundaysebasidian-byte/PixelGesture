@@ -4,9 +4,9 @@
 
 Pixel Gesture runs its gesture engine locally.
 
-- The update controls can contact GitHub to check or download updates. Automatic checks are off by default, run when the app opens, and never upload preferences, installed-app lists, gesture events, or sensor data. GitHub receives ordinary connection metadata such as IP address. The operating system confirms installation.
+- The update controls can contact GitHub to check or download updates. Automatic checks are off by default, run when the app opens or returns to the foreground, and never upload preferences, installed-app lists, gesture events, or sensor data. GitHub receives ordinary connection metadata such as IP address. The operating system confirms installation.
 - It does not contain analytics, advertising, telemetry, accounts, or cloud synchronization.
-- The gesture engine does not send gesture activity or settings off-device.
+- The gesture engine does not send gesture activity or settings off-device. The local practice pad reuses the recognizer and a binding snapshot, does not send samples, does not execute global actions, and does not store the path.
 - Gesture bindings and selected app package names are stored in Android local preferences. An optional explicit preset export writes only the selected document; its contents may be stored by the document provider you choose. The app never uploads a preset itself. Import previews and requires confirmation; master switch, language, accessibility permissions and update state are excluded.
 - Its accessibility service creates narrow gesture overlays, optionally receives volume-key events, and requests configured system actions.
 - The accessibility service declares `canRetrieveWindowContent=false`; it does not inspect app text, controls, notifications, passwords, or screen content.

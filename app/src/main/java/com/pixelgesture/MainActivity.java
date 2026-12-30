@@ -193,12 +193,14 @@ public class MainActivity extends Activity {
         getContentResolver().registerContentObserver(Settings.Secure.getUriFor(
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, servicesChanged);
         updateServiceState();
+        if (updateUi != null) updateUi.onResume();
         presentPendingImport();
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        if (updateUi != null) updateUi.onPause();
         ServiceConnectionState.GLOBAL.removeListener(runtimeChanged);
         prefs.unregisterOnSharedPreferenceChangeListener(statusPrefsChanged);
         uiHandler.removeCallbacks(runtimeChanged);
@@ -225,6 +227,7 @@ public class MainActivity extends Activity {
         uiHandler.removeCallbacks(runtimeChanged);
         cancelPresetIo(false);
         pendingImport = null;
+        if (practiceDialog != null) practiceDialog.dismiss();
         picker.destroy();
         super.onDestroy();
     }
@@ -265,6 +268,7 @@ public class MainActivity extends Activity {
         page.addView(text(getString(R.string.subtitle), 14, secondary), marginParams(-1, -2, 0, 0, 0, 20));
 
         addStatusPanel(page);
+        addPracticeEntry(page);
         addLanguageSection(page);
         addGestureSection(page, R.string.section_edge_title, R.string.section_edge_description, true, CORE_GESTURES);
         addGestureSection(page, R.string.section_advanced_title, R.string.section_advanced_description, false, ADVANCED_GESTURES);
@@ -323,6 +327,69 @@ public class MainActivity extends Activity {
         panel.addView(master, new LinearLayout.LayoutParams(-1, -2));
         panel.addView(text(getString(R.string.master_description), 13, secondary), marginParams(-1, -2, 0, 0, 0, 6));
         page.addView(panel, marginParams(-1, -2, 0, 0, 0, 12));
+    }
+
+    /** Local practice is always available, even with Accessibility turned off. */
+    private void addPracticeEntry(LinearLayout page) {
+        Button practice = button(getString(R.string.practice_title), false);
+        practice.setOnClickListener(v -> showPractice());
+        page.addView(practice, marginParams(-1, -2, 0, 0, 0, 8));
+        page.addView(text(getString(R.string.practice_entry), 13, secondary),
+                marginParams(-1, -2, 0, 0, 0, 12));
+    }
+
+    private AlertDialog practiceDialog;
+
+    private void showPractice() {
+        if (practiceDialog != null && practiceDialog.isShowing()) return;
+        String[] zones = {getString(R.string.practice_left), getString(R.string.practice_right),
+                getString(R.string.practice_bottom), getString(R.string.practice_top_left),
+                getString(R.string.practice_top_right)};
+        int[] zone = {TouchGesture.LEFT};
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(24), dp(8), dp(24), dp(16));
+        scroll.addView(content, new ViewGroup.LayoutParams(-1, -2));
+        content.addView(text(getString(R.string.practice_description), 14, secondary),
+                marginParams(-1, -2, 0, 0, 0, 12));
+        Button choice = valueButton("");
+        content.addView(choice, new LinearLayout.LayoutParams(-1, -2));
+        TextView count = text("", 13, secondary);
+        content.addView(count, marginParams(-1, -2, 0, 8, 0, 8));
+        TextView result = text(getString(R.string.practice_waiting), 15, text);
+        result.setTypeface(medium);
+        result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        GesturePracticePad pad = new GesturePracticePad(this, prefs, (key, storedAction) -> {
+            if (key == null) { result.setText(R.string.practice_waiting); return; }
+            int idx = actionIndex(storedAction);
+            String action = idx >= 0 ? actionLabels[idx] : getString(R.string.unknown_action);
+            result.setText(getString(R.string.practice_recognized, gestureTitle(key), action));
+        });
+        // Keep the virtual pad well inside the system edge strips, even with the maximum edge width.
+        content.addView(pad, marginParams(-1, dp(180), 16, 0, 16, 10));
+        content.addView(result, new LinearLayout.LayoutParams(-1, -2));
+        Runnable select = () -> {
+            choice.setText(getString(R.string.practice_zone, zones[zone[0]]));
+            int n = pad.selectZone(zone[0]);
+            count.setText(n == 0 ? getString(R.string.practice_no_binding)
+                    : getString(R.string.practice_active_count, n));
+        };
+        choice.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(R.string.practice_choose_zone)
+                .setSingleChoiceItems(zones, zone[0], (dialog, which) -> {
+                    dialog.dismiss(); zone[0] = which; select.run();
+                }).setNegativeButton(R.string.cancel, null).show());
+        select.run();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.practice_title)
+                .setView(scroll).setPositiveButton(R.string.practice_close, null).create();
+        practiceDialog = dialog;
+        dialog.setOnDismissListener(d -> {
+            pad.dispose();
+            if (practiceDialog == dialog) practiceDialog = null;
+        });
+        dialog.show();
     }
 
     private void addLanguageSection(LinearLayout page) {
@@ -391,6 +458,7 @@ public class MainActivity extends Activity {
             content.setVisibility(show ? View.VISIBLE : View.GONE);
             description.setVisibility(content.getVisibility());
             if (show) quietReveal(content);
+            else { content.animate().cancel(); content.setAlpha(1f); }
             sections.put(titleRes, show);
             picker.refreshLabels();
             toggle.setText(show ? R.string.hide_section : R.string.show_section);
@@ -408,7 +476,8 @@ public class MainActivity extends Activity {
 
     /** A short fade only; skipped entirely when the system has animations turned off. */
     private void quietReveal(View view) {
-        if (!ValueAnimator.areAnimatorsEnabled()) return;
+        view.animate().cancel();
+        if (!ValueAnimator.areAnimatorsEnabled()) { view.setAlpha(1f); return; }
         view.setAlpha(0f);
         view.animate().alpha(1f).setDuration(160).start();
     }
@@ -690,6 +759,10 @@ public class MainActivity extends Activity {
             } else if (child instanceof Button) {
                 styleButton((Button) child, false);
                 params.topMargin = dp(8);
+            } else if (child instanceof TextView) {
+                ((TextView) child).setTextSize(13);
+                ((TextView) child).setTextColor(secondary);
+                params.bottomMargin = dp(4);
             }
             child.setLayoutParams(params);
         }

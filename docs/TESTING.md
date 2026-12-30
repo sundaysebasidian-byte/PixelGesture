@@ -23,7 +23,8 @@ Gesture and accessibility behavior cannot be fully validated by JVM tests. For a
 - App picker loading, duplicate labels, app launch, and uninstalled-app fallback
 - English default, switching both directions, process restart, and all expanded sections
 - Export to and import from a chosen disposable document; cancel, malformed file, rotation during provider I/O and preview, canceled/late provider results and retry after actual return, all active shortcut/target details, exact restoration of 36 bindings/tuning, unchanged master/language/service/update permissions
-- Update rotation/single-flight, offline failure and auto-check backoff, verified cached cancel/re-open/install and original-certificate check
+- Real in-app practice with accessibility enabled: inward strokes in left/right virtual zones, unconfigured bottom zone does not report a gesture, exact preferences and system service state remain unchanged; close normally. Check paused/retired practice callbacks, reduced-motion and actual screenshots.
+- Update rotation/single-flight, foreground return with opt-in, offline failure and auto-check backoff, truthful checking/download/verification state, exact stale permission/candidate rejection, verified cached cancel/re-open/install and original-certificate check
 - Upgrade over the previous signed release without losing bindings
 
 Record device model, Android build, navigation mode, test result, and battery observations in release notes. Android 17 must be validated on a physical Pixel 8 before claiming full compatibility.

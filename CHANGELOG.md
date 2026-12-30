@@ -6,6 +6,11 @@ All notable changes are documented here. The project follows semantic versioning
 
 ### Improvements
 
+- Added safe on-device gesture practice with live recognition, real configured bindings,
+  bounded visual feedback and no global actions.
+- Added foreground-return opt-in update checks, truthful download/verification status,
+  last successful check, and exact-release revalidation after permission or download.
+
 - Added selectable shorter, standard, or longer touch swipes and optional relaxed
   multi-tap timing; retained the previous standard and Android's long-press setting.
 - Added local gesture-preset export and confirmed import, excluding the master

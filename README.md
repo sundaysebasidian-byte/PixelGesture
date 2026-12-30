@@ -14,6 +14,7 @@ Pixel Gesture is a local-only gesture layer for Google Pixel phones. It uses a n
 - Complete English and Simplified Chinese interface; English is the default
 - Master pause switch, safe reset, adjustable 12–40 dp edge width, and optional haptics
 - Lazy-loaded advanced settings and asynchronously cached app discovery
+- Local gesture practice uses configured touch bindings and sensitivity without executing system actions
 - Local gesture processing; optional GitHub update checks, no analytics, ads, account, or screen-content retrieval
 - Safe defaults enable only left/right inward swipes for Back
 
