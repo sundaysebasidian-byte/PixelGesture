@@ -1,0 +1,200 @@
+{
+  "actual_google": false,
+  "actual_native": false,
+  "actual_project_verified": false,
+  "backend": "Android16/API36 ARM64 stable virtual if separate approved project catalog verifies model; no physical fallback",
+  "candidate": {
+    "apk_bytes": 232403,
+    "apk_sha256": "e120cf33f3fdbf0cddba4f0b309a3b3c62630bb2511f66c79b0cc0b0e7dfb705",
+    "debug_artifact": 18270767710,
+    "debug_cert_sha256": "795020fbd3e261da9853976b8b49a5ed674886492bb0d54aaaa97b79a7a48569",
+    "head": "b2e0d551de1b95c08421cc65b67a24451936685e",
+    "producer_job": 163515917158,
+    "producer_run": 52823785093,
+    "tree": "49ced5d2ac70c14bd2fff60e243d90981be910d4"
+  },
+  "cleanup": "Exact own debug and original signed packages only, real original same-key covering install/retained UID and four native UI settings, service inactive, legacy untouched; independently verify all signed-stage and terminal raw, 36 screenshot originals.",
+  "extra": [
+    {
+      "evidence": "Real same-owned pad actual left inward touch with actual connected service; Back preview only, no actual Back/system action.",
+      "phase": "practice-left"
+    },
+    {
+      "evidence": "Same actual right inward touch; exact Back preview only and settings preserved.",
+      "phase": "practice-right"
+    },
+    {
+      "evidence": "Real bottom zone unconfigured; touches detected by pad but no enabled gesture and no action.",
+      "phase": "practice-disabled"
+    },
+    {
+      "evidence": "Close real dialog, two same-owner service surfaces and exact same prefs; disable service normally.",
+      "phase": "practice-closed"
+    },
+    {
+      "evidence": "Actual installed 0.7.1, no prior check/default opt-in false, no network called.",
+      "phase": "update-initial"
+    },
+    {
+      "evidence": "Explicit opt-in; real public fixed old release .7.0 check succeeds; attempt and success timestamps; no discovered update.",
+      "phase": "update-auto-success"
+    },
+    {
+      "evidence": "Real Home\u2192foreground; last successful check and attempt unchanged.",
+      "phase": "update-resume-cooldown"
+    },
+    {
+      "evidence": "Explicit opt-out changes only auto preference, normal service-off and cleanup.",
+      "phase": "update-disabled"
+    }
+  ],
+  "native_lifecycle": [
+    {
+      "evidence": "Actual qemu/managed guest admission, exact immutable debug install, package UID/SHA, 112-field prefs baseline and update preferences/secure service disabled; UI service-off and zero WMS owned surfaces.",
+      "phase": "01-fresh-off"
+    },
+    {
+      "evidence": "Actual Shorter and +150ms More time changes via native dialogs; all non-profile prefs unchanged.",
+      "phase": "02-profile"
+    },
+    {
+      "evidence": "Actual stock DocumentsUI SAF create Downloads preset; exact 112 exported fields and original config/update/secure retained; no file handback spoof.",
+      "phase": "03-export"
+    },
+    {
+      "evidence": "Actual alter profile, select exact same exported file in DocumentsUI, exact 36 bindings/2 active and left/right Back review; capture UI before cancel.",
+      "phase": "04-import-preview"
+    },
+    {
+      "evidence": "Real Cancel; actual full prefs remain altered, no import apply.",
+      "phase": "05-import-cancel"
+    },
+    {
+      "evidence": "Real review/apply exact full config; current secure and update prefs unchanged.",
+      "phase": "06-import-apply"
+    },
+    {
+      "evidence": "Write only owned malformed fixture from actual exported bytes+prohibited master field through exact shell transfer, actual bad selection rejected for full original 27s budget, full state unchanged; exact good retry opens review and cancel retains state.",
+      "phase": "07-malformed-rejects-and-recovery"
+    },
+    {
+      "evidence": "Enable accessibility via genuine stock Settings UI, exact service in secure settings, connected text and real two surfaced app-owned WMS overlay identities consistent before/after screenshot.",
+      "phase": "08-connected-two-overlays"
+    },
+    {
+      "evidence": "Actual app master switch pauses, zero owned overlay, only master preference changed.",
+      "phase": "09-paused-no-overlay"
+    },
+    {
+      "evidence": "Actual app master switch resumes, exact original configured prefs and two owned visible overlays, actual same UID/guest.",
+      "phase": "10-resumed-two-overlays"
+    },
+    {
+      "evidence": "Actual stock Settings stops service, disabled secure values, service-off text and zero owned surfaces.",
+      "phase": "11-disconnected-no-overlay"
+    },
+    {
+      "evidence": "Actual stock Settings enables service again, two owned surfaces and exact actual same guest.",
+      "phase": "12-reconnected-two-overlays"
+    },
+    {
+      "evidence": "Actual final disable; configured prefs and update prefs unchanged, exact secure disabled, zero owned windows; actual cleanup and same guest.",
+      "phase": "13-restored-off"
+    }
+  ],
+  "open_risks": [
+    "Separate approved project verified Spark/no billing, quota0/10, Cloud Testing and Tool Results enabled; managed bucket and project-scoped runtime identity remain unbound.",
+    "Actual FTL virtual may deny public shell run-as, pm install, Settings, WMS, SAF or path transfer; fail closed before native if unsupported; no permission expansion or negative control with real data.",
+    "Single plain Instrumentation preserves existing service only if actual FLAG behavior and WMS ownership pass; no nested UiAutomation lifecycle; no test runner re-registration.",
+    "Managed guest neutral stock launcher+Settings readiness and device ABI must be established before product or helper installs. No Android17 hardware gesture timing claim.",
+    "Original signature verified; actual same-signed device coverage and public release remain independent gates."
+  ],
+  "picker": [
+    {
+      "case": "start keeps existing binding",
+      "evidence": "Fresh reinstall after exact owned prior app hash/UID/uninstall and helper-free same boot: left Back, no foreign legacy package; real debug prefs."
+    },
+    {
+      "case": "cancel does not modify action",
+      "evidence": "Real chooser opens/cancels without changing actual left action."
+    },
+    {
+      "case": "first Open app choice does not replace Back before choosing a target",
+      "evidence": "Real chooser selects Open app without target, actual left Back retained; real search field."
+    },
+    {
+      "case": "unmatched query shows recoverable empty state",
+      "evidence": "Real input fixed unmatched query -> actual No matching apps and hierarchy."
+    },
+    {
+      "case": "cancelled first app choice preserves the previously working Back gesture",
+      "evidence": "Actual cancel; left Back and prior app-target value unchanged."
+    },
+    {
+      "case": "filtered row commits both action and exact target",
+      "evidence": "Real search using exact package; actual explicit owned target row selected, exact action and package preference."
+    },
+    {
+      "case": "re-selecting Back restores saved action",
+      "evidence": "Real choose Back, verify exact preference and UI."
+    },
+    {
+      "case": "other gesture bindings preserved",
+      "evidence": "Actual right action matches fresh baseline; no hidden preference writes; exact final package cleanup."
+    }
+  ],
+  "project_candidate": {
+    "api_billing_quota_bucket_unverified": false,
+    "billing_account_linked": false,
+    "bucket_and_workload_identity_unverified": true,
+    "project": "pixelgesture-arm-qa",
+    "project_number": "30326352013",
+    "spark_ui_observed": true,
+    "spark_virtual_limit": 10,
+    "spark_virtual_usage_ui": 0,
+    "testing_enabled": true,
+    "toolresults_enabled": true
+  },
+  "project_requirement": "Only separately existing approved PixelGesture Spark/no-billing project and independently verified identity, managed bucket permissions, exact quota; no Weave project/credentials, no new project/permission now",
+  "schema": "pixelgesture-managed-device-instrumentation-feasibility-INERT-v1",
+  "signed_upgrade": {
+    "actual_native": false,
+    "actual_original_signature_verified": true,
+    "new": {
+      "bytes": 144200,
+      "cert_sha256": "06007ac55fb89efba0c825b4a41f34131078cb17ca28748ef070216809e56ae2",
+      "code": 9,
+      "package": "com.pixelgesture.next",
+      "sha256": "6acc7362da41c40af8027c8b01801a966de3a6d5caf13da83665c3df5ab9d736",
+      "version": "0.7.1"
+    },
+    "old": {
+      "bytes": 111631,
+      "cert_sha256": "06007ac55fb89efba0c825b4a41f34131078cb17ca28748ef070216809e56ae2",
+      "code": 8,
+      "package": "com.pixelgesture.next",
+      "sha256": "9829eeb6a61b70ced3a817b9923c39f67dc6838338f1d4cffaf52da39b204676",
+      "version": "0.7.0"
+    },
+    "original_signing_pending": false,
+    "screens": [
+      "signed-old-master",
+      "signed-old-left",
+      "signed-old-right",
+      "signed-old-haptic",
+      "signed-old-version",
+      "signed-new-master",
+      "signed-new-left",
+      "signed-new-right",
+      "signed-new-haptic",
+      "signed-new-version"
+    ],
+    "signing_archive_sha256": "1d444d7560255dbc191620e8460aeda707e616401545412eb6c5c79963fc7197"
+  },
+  "source_pins": {
+    "native-smoke.py": "1924c93738cb390e045fa1b125d130b2db5d935009e8d7cd794b29013650971e",
+    "producer.json": "d391587011cbcab90e230e3e1ce1d9583860c715885d575f6e1a59226840b3d4",
+    "settings-smoke.py": "e5b30f20e8d76b5d1505b5989f87964371bcf6487c01299c0c1822916efcebd5"
+  },
+  "test_framework": "One self-contained Instrumentation, one non-suppressing UiAutomation; exact separate project-bound arguments and FileToPush three immutable APKs including original signed old/new, never re-sign product."
+}

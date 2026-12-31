@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.pixelgesture.qa.managed.test" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36"/>
+    <application android:label="PixelGesture isolated native QA test" android:allowBackup="false" android:usesCleartextTraffic="false"/>
+    <instrumentation android:name="io.pixelgesture.qa.managed.PixelGestureManagedInstrumentation" android:targetPackage="io.pixelgesture.qa.managed.harness" android:functionalTest="true" android:handleProfiling="false"/>
+</manifest>
